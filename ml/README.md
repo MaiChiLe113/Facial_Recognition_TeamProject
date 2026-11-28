@@ -1,14 +1,18 @@
-# ML training code
+# Model modules
 
-One folder per model. Train on Colab/Kaggle GPUs; save weights to Drive (not git) and note the path + metrics in that folder's README.
+One folder per module the team built. Each has its training code, `infer.py` (loaded by the backend through
+`backend/app/core/ml_models.py`) and the weights it needs. `tracking/` is the exception: it holds the tracking and
+naming scripts.
 
-| Folder | Owner | Model | Data | Report numbers |
-| --- | --- | --- | --- | --- |
-| `face_recognition/` | Thuận Minh | ResNet-18 embedding: (A) softmax classification, (B) triplet loss. Compare cosine vs Euclidean | Kaggle `classification_data`, `verification_pairs_val.txt` | Accuracy, ROC/AUC per model × metric, chosen threshold |
-| `anti_spoofing/` | Hồng Minh | MobileNetV2 live vs spoof | CelebA-Spoof subset / LCC-FASD + our own print & phone spoofs | Accuracy, APCER/BPCER, AUC |
-| `emotion/` | Minh Thành | ResNet-18 or small CNN, 7 classes | FER2013 / RAF-DB | Accuracy, macro-F1, confusion matrix |
-| `tracking/` | Mai Chi | YOLOv8n + ByteTrack, cross-camera matching | Our 9 recorded takes | ID switches, in/out time error vs ground truth |
+| Folder | Type | What it is |
+| --- | --- | --- |
+| `face_recognition/` | Core (whole team) | ResNet-18 embedding: softmax classification and triplet loss, cosine vs Euclidean |
+| `anti_spoofing/` | Core (whole team) | MobileNetV2, live vs spoof |
+| `emotion/` | Core (whole team) | Seven emotions, small CNN and ResNet-18 |
+| `tracking/` | Individual: Le Mai Chi | YOLO11n person detection, tracking, door handoff |
+| `live_face_scan/` | Individual: Nguyen Duc Manh | Face-quality model for the registration scan |
+| `glasses_detection/` | Individual: Do Trinh Thuan Minh | Eyeglasses classifier |
+| `mask_detection/` | Individual: Nguyen Hong Minh | Landmark and colour rule, no weights |
+| `gesture/` | Individual: Do Minh Thanh | Hand-gesture classifier on MediaPipe landmarks |
 
-Rule from the brief: no fully pre-trained model without further training. Partial fine-tuning is allowed.
-
-`aruco/` (Đức Mạnh) is not a model: it is the floor calibration of `cam_1` / `cam_2` from ArUco markers (see its README).
+Floor calibration is in `backend/aruco/`. The model version labels are in `backend/model_versions.json`.

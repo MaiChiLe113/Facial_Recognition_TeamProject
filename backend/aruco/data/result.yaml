@@ -1,5 +1,5 @@
 # Room 204 measurements. Fill in the numbers after each ':' (metres, to the cm, e.g. 2.37).
-# Leave a line empty if not measured yet. Then run:  python ml/aruco/survey.py
+# Leave a line empty if not measured yet. Then run:  python backend/aruco/survey.py
 # The "# N." headers are the step numbers of MEASURING.md (drawn in figures/plan_A..D.png).
 # Names: O = floor under CAM 1, P0 = spot on the room wall straight across from O,
 # M3 = centre of marker 3, D7 = top-left corner of desk D7 (near the room wall, far from the door),

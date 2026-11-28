@@ -1,9 +1,9 @@
 """Image -> floor mapping per camera, from the tape survey and the pinned markers, plus pictures to check it.
 
-  python ml/aruco/fit_floor.py              # fit both cameras, write data/floor_cam*.json and figures/*.png
-  python ml/aruco/fit_floor.py click cam1   # click a floor spot on the photo -> x, y in metres (check with a tape)
+  python backend/aruco/fit_floor.py              # fit both cameras, write data/floor_cam*.json and figures/*.png
+  python backend/aruco/fit_floor.py click cam1   # click a floor spot on the photo -> x, y in metres (check with a tape)
 
-Inputs:  result_solved.json (python ml/aruco/survey.py), pins_cam1.json / pins_cam2.json (python ml/aruco/pin_points.py)
+Inputs:  result_solved.json (python backend/aruco/survey.py), pins_cam1.json / pins_cam2.json (python backend/aruco/pin_points.py)
 Model: a pinhole camera (focal, yaw, pitch, roll, height, small shift of its floor point) fitted to the
 pinned markers, with the camera floor point from the survey (O for CAM 1, CAM2 for CAM 2) and soft priors.
 7 unknowns instead of a free 8-unknown homography, so 4-5 markers give real residuals and no wild fits.
@@ -285,7 +285,7 @@ def click(cam, floor):
 def main():
     solved = DATA / "result_solved.json"
     if not solved.exists():
-        sys.exit("run  python ml/aruco/survey.py  first")
+        sys.exit("run  python backend/aruco/survey.py  first")
     solved = json.loads(solved.read_text(encoding="utf-8"))
     floor, heights = solved["points"], solved.get("cam_heights") or {}
     if len(sys.argv) >= 3 and sys.argv[1] == "click":
@@ -293,7 +293,7 @@ def main():
     fits = {}
     for cam in CAMS:
         if not (DATA / f"pins_{cam}.json").exists():
-            print(f"\n{cam}: no pins_{cam}.json, run  python ml/aruco/pin_points.py {cam}")
+            print(f"\n{cam}: no pins_{cam}.json, run  python backend/aruco/pin_points.py {cam}")
             continue
         fits[cam] = fit(cam, floor, heights)
         draw_check(cam, *fits[cam], floor)

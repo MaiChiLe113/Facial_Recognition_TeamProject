@@ -206,6 +206,38 @@ export async function fetchLive() {
   }
 }
 
+// Live session log (backend/app/services/live_log.py): Start opens it, Stop writes logs/live_session_*.csv when save.
+export async function startLiveLog() {
+  try {
+    const res = await fetch('/api/live/session/start', { method: 'POST' })
+    return res.ok ? (await res.json()).id : null
+  } catch {
+    return null
+  }
+}
+export async function stopLiveLog(body) {
+  try {
+    const res = await fetch('/api/live/session/stop', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    })
+    const answer = await res.json().catch(() => null)
+    return res.ok ? { ok: true, ...answer } : { ok: false, error: answer?.detail ? String(answer.detail) : `The backend answered ${res.status}.` }
+  } catch {
+    return { ok: false, error: 'The backend is not running, so the log was not saved.' }
+  }
+}
+
+// ATT features (backend/app/services/live_features.py). enabled = null reads; a list of keys turns on exactly those.
+export async function liveFeatures(enabled = null) {
+  try {
+    const res = await fetch('/api/live/features', enabled == null ? {}
+      : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled }) })
+    return res.ok ? (await res.json()).features : null
+  } catch {
+    return null
+  }
+}
+
 export const liveStreamUrl = (camId) => `/api/live/${camId}/stream`
 // Host removes a camera, even while a device is sending: the backend closes that device's connection.
 export async function removeLiveCamera(camId) {
@@ -329,7 +361,7 @@ function buildMockDashboard() {
   }
 }
 
-// ---- System log page (backend/app/api/system.py, services/model_log.py) ----
+// ---- System info page (backend/app/api/system.py, services/model_log.py) ----
 // { models: [{key, label, file, found, version, note, modified, size, sha256}], history: [...newest first] }
 export async function fetchSystemModels() {
   try {

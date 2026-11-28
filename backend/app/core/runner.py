@@ -55,12 +55,16 @@ class CameraPipeline:
                 log.exception("Stage %s on %s failed to set up", name, cam_id)
             self.slots.append(slot)
 
-    def process(self, image, t):
-        """Run every runnable stage on one frame, then publish the frame's events. Returns the context."""
+    def process(self, image, t, disabled=()):
+        """Run every runnable stage on one frame, then publish the frame's events. Returns the context.
+        Stages named in `disabled` are switched off for this frame."""
         ctx = FrameContext(cam_id=self.cam_id, role=self.role, t=t, image=image)
         self.frames += 1
         for slot in self.slots:
             if not slot.runnable:
+                continue
+            if slot.name in disabled:
+                slot.stage.reset()
                 continue
             start = time.perf_counter()
             try:

@@ -3,7 +3,7 @@ figures/plan_A.png (preparation), _B (markers), _C (desks), _D (cameras).
 
 The tape lines and their step numbers are read from result.yaml ("# --- X." = part,
 "# N." = step), so the pictures follow the yaml. Never edit the PNGs by hand: change
-MEASURING.md, mirror it in result.yaml, then run  python ml/aruco/draw_plan.py
+MEASURING.md, mirror it in result.yaml, then run  python backend/aruco/draw_plan.py
 """
 import math
 import re
@@ -290,7 +290,7 @@ def part_D(plan):
     dot("CAM2", DKGREEN, "[20] CAM2 = plumb line under CAM 2", "ls", (40, 30), 7, f14b)
     legend([(DKGREEN, "[20] glass_top_in-CAM2, M2-CAM2, M0-CAM2"),
             (RED, "Optional, any time: desk_height, cam1_height, cam2_height (from the floor)")],
-           "Then [21]: run python ml/aruco/survey.py and re-measure every line it marks '<- check this one'.")
+           "Then [21]: run python backend/aruco/survey.py and re-measure every line it marks '<- check this one'.")
     save("D")
 
 

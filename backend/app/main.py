@@ -25,7 +25,7 @@ async def lifespan(app):
     if init_db():
         log.info("Seeded the database from data/mock/")
     app.state.engine, app.state.engine_error = None, None
-    try:   # log any model file that changed since the last run (System log page); hashing runs off the event loop
+    try:   # log any model file that changed since the last run (System info page); hashing runs off the event loop
         import threading
         from .services import model_log
         threading.Thread(target=model_log.check, daemon=True).start()

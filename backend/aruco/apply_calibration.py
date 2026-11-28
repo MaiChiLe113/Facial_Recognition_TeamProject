@@ -1,6 +1,6 @@
 """Put the measured room and camera fits into the app: room204_map.json + the per-camera homographies.
 
-  python ml/aruco/apply_calibration.py
+  python backend/aruco/apply_calibration.py
 
 Reads  data/result_solved.json (survey.py), data/floor_cam1.json / floor_cam2.json (fit_floor.py)
 Writes data/calibration/room204_map.json          walls, door, glass, desk D7 (+ the other desks moved with it), cameras

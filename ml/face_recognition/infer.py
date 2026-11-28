@@ -4,7 +4,7 @@ Training and evaluation: the notebooks in this folder (triplet loss + cosine sim
 The backend and the Features demo page load this file through backend/app/core/ml_models.py
 (feature name "face_recognition").
 
-Weights file: ml/face_recognition/face_recognition.pt. The camera-calibrated ResNet-18 returns
+Weights file: ml/face_recognition/face_recognition.pt (the triplet model selected by notebook 03). The ResNet-18 returns
 512-d unit embeddings. The export stores input size, normalisation, and the cosine matching policy.
 Set HAWKEYE_FACE_RECOGNITION_WEIGHTS to use another file, and HAWKEYE_FACE_DEVICE to "cpu" / "cuda"
 (default "auto").

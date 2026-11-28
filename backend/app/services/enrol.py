@@ -635,7 +635,7 @@ def save(s, folder):
     versions = {}
     try:
         from ..config import REPO_DIR
-        versions = json.loads((REPO_DIR / "ml" / "model_versions.json").read_text(encoding="utf-8"))
+        versions = json.loads((REPO_DIR / "backend" / "model_versions.json").read_text(encoding="utf-8"))
     except Exception:  # noqa: BLE001
         pass
     _, thr, model = quality_model()

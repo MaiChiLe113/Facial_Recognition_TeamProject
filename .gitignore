@@ -23,7 +23,6 @@ data/raw/
 # ML environment, outputs and checkpoints
 ml/.venv/
 runs/**
-*.joblib
 
 # Notebook caches and training/recovery checkpoints
 .ipynb_checkpoints/
@@ -53,7 +52,7 @@ data/photos/
 # mkcert certificate for the Wi-Fi demo (docs/LAN_DEMO.md); the key is private
 frontend/certs/
 
-# backups written by ml/aruco/apply_calibration.py and calibrate_homography.py
+# backups written by backend/aruco/apply_calibration.py and calibrate_homography.py
 data/calibration/*.bak
 
 ml/live_face_scan/KE_HOACH.md

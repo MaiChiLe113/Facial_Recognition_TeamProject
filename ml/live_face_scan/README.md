@@ -156,7 +156,7 @@ stayed empty because those photos have no such poses.
 - **Little in-domain data.** v2 saw only 3 team members and one room. The models memorise the people they see, so more
   people and rooms would help more than a bigger backbone.
 - **Pinned to the recogniser.** The labels come from `face_recognition` v1. If that model is retrained, run notebook 01
-  again, retrain, and bump `live_face_scan` in `ml/model_versions.json`.
+  again, retrain, and bump `live_face_scan` in `backend/model_versions.json`.
 - **Clean crops are hard to rank.** The validation Spearman on clean crops alone is only 0.35; most of the signal comes
   from separating damaged frames from good ones.
 - **No restoration.** Super-resolution or face restoration (GFPGAN, CodeFormer) was ruled out on purpose: it invents

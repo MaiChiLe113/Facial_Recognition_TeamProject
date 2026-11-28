@@ -25,8 +25,8 @@ class DetectFaces(Stage):
         self.detector = detector
 
     def process(self, ctx):
-        ctx.faces = [{"box": tuple(d[:4]), "score": d[4] if len(d) > 4 else None, "crops": _crops(ctx.image, d)}
-                     for d in self.detector.detect_faces(ctx.image)]
+        ctx.faces = [{"box": tuple(d[:4]), "score": d[4], "landmarks": d[5], "crops": _crops(ctx.image, d)}
+                     for d in self.detector.detect_faces_landmarks(ctx.image)]
 
 
 @register_stage("liveness")
@@ -54,6 +54,9 @@ class Liveness(Stage):
         inter = max(0.0, w) * max(0.0, h)
         union = aw * ah + bw * bh - inter
         return inter / union if union > 0 else 0.0
+
+    def reset(self):
+        self.tracks = []        # crops from before the switch-off must not count after it
 
     def process(self, ctx):
         for t in self.tracks:
@@ -107,6 +110,9 @@ class Emotion(Stage):
     def setup(self):
         self.emotion = load_infer("emotion")
         self.recent = deque()           # (t, {label: prob}) of this camera's main face
+
+    def reset(self):
+        self.recent.clear()
 
     def process(self, ctx):
         faces = [f for f in ctx.faces if f["crops"]["emotion"] is not None and f.get("live") is not False]   # a spoof has no emotion

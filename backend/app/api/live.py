@@ -4,6 +4,11 @@
     GET  /api/live                  every camera from backend/pipeline.json: connected, fps, people, faces, host_urls
     GET  /api/live/{cam_id}/stream  MJPEG of the camera's annotated frames (for an <img>)
     POST /api/live/{cam_id}/remove  host removes the camera: its senders are closed (code 4001) and it shows idle
+    GET  /api/live/features         the ATT features and whether each is on (services/live_features.py)
+    POST /api/live/features         body {"enabled": [keys]} -> the same list; face recognition stays on
+    POST /api/live/session/start    Start on Home: begin the session log -> {"id"}
+    POST /api/live/session/stop     body {"id", "save", "events", "attendance"} -> the CSV files written to
+                                    logs/ (services/live_log.py)
 """
 import socket
 
@@ -11,7 +16,7 @@ from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisco
 from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
-from ..services import live
+from ..services import live, live_features, live_log
 from ..services.videos import video_config
 
 router = APIRouter(tags=["live"])
@@ -62,6 +67,48 @@ def live_remove(cam_id: str, request: Request):
         raise HTTPException(404, f"Unknown camera '{cam_id}'")
     live.camera(cam_id).remove()
     return {"cam_id": cam_id, "removed": True}
+
+
+@router.get("/api/live/features")
+def features_status():
+    return {"features": live_features.describe()}
+
+
+@router.post("/api/live/features")
+async def features_select(request: Request):
+    try:
+        keys = (await request.json())["enabled"]
+        if not isinstance(keys, list) or not all(isinstance(k, str) for k in keys):
+            raise ValueError("enabled must be a list of feature keys")
+        return {"features": live_features.select(keys)}
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except Exception:  # noqa: BLE001 - no JSON body / no "enabled"
+        raise HTTPException(400, 'Send JSON like {"enabled": ["anti_spoofing", "emotion"]}.')
+
+
+@router.post("/api/live/session/start", status_code=201)
+def session_start():
+    return {"id": live_log.start()}
+
+
+@router.post("/api/live/session/stop")
+async def session_stop(request: Request):
+    """Also used by navigator.sendBeacon when the tab is closed during a session."""
+    try:
+        body = await request.json()
+        session_id, save = str(body["id"]), bool(body.get("save", True))
+        events, attendance = body.get("events") or [], body.get("attendance") or []
+        if not isinstance(events, list) or not isinstance(attendance, list):
+            raise ValueError("events and attendance must be lists")
+    except Exception:  # noqa: BLE001
+        raise HTTPException(400, 'Send JSON like {"id": "...", "save": true, "events": [...], "attendance": [...]}.')
+    if len(events) > live_log.MAX_ROWS or len(attendance) > live_log.MAX_ROWS:
+        raise HTTPException(413, f"Too many rows (limit {live_log.MAX_ROWS}).")
+    try:
+        return await run_in_threadpool(live_log.stop, session_id, save, events, attendance)
+    except OSError as e:   # e.g. the folder is read-only
+        raise HTTPException(500, f"Could not write the log: {type(e).__name__}: {e}")
 
 
 REMOVED = 4001      # close code: the host removed this camera (the Camera page stops instead of reconnecting)

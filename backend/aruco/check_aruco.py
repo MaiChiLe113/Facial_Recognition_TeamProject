@@ -7,9 +7,9 @@ Prints, per image, the marker ids found, their size in pixels, and a verdict:
 An annotated copy (<name>_check.png) is written next to each image.
 
 Examples:
-  python ml/aruco/check_aruco.py cam_1_aruco.png --expect 3,4,5,6,7
-  python ml/aruco/check_aruco.py cam_2_aruco.png --expect 0,2,3,7
-  python ml/aruco/check_aruco.py photo.jpg   # no --expect: just list what is found
+  python backend/aruco/check_aruco.py cam_1_aruco.png --expect 3,4,5,6,7
+  python backend/aruco/check_aruco.py cam_2_aruco.png --expect 0,2,3,7
+  python backend/aruco/check_aruco.py photo.jpg   # no --expect: just list what is found
 """
 import argparse
 import sys

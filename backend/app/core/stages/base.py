@@ -33,3 +33,6 @@ class Stage:
 
     def process(self, ctx):
         raise NotImplementedError
+
+    def reset(self):
+        """Called instead of process() while the stage is switched off: forget anything kept across frames."""

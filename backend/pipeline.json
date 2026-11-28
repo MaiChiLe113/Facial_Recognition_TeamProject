@@ -8,7 +8,7 @@
   "roles": {
     "outside":    ["detect_people", "track", "match", "emit_events"],
     "inside":     ["detect_people", "track", "match", "emit_events"],
-    "attendance": ["detect_faces", "liveness", "glasses_detection", "recognize", "emotion", "emit_events"]
+    "attendance": ["detect_faces", "liveness", "glasses_detection", "mask_detection", "recognize", "emotion", "gesture", "emit_events"]
   },
   "options": {
     "liveness":  { "frames": 10 },

@@ -1,7 +1,7 @@
-"""System log of the model files the app infers with (System log page, GET /api/system/models).
+"""Log of the model files the app infers with (System info page, GET /api/system/models).
 
 For every model: the file the app loads (the same path and HAWKEYE_*_WEIGHTS override the loaders use), its last
-modified time, size, a SHA-256 fingerprint, and the version label from ml/model_versions.json (edited by hand).
+modified time, size, a SHA-256 fingerprint, and the version label from backend/model_versions.json (edited by hand).
 
 Change history: logs/model_changes.jsonl (git-ignored, per machine). One line is appended whenever a model's
 fingerprint or version label differs from the last line for that model, checked at startup and on every request.
@@ -17,11 +17,27 @@ from pathlib import Path
 from ..config import REPO_DIR
 from ..core.ml_models import weights_file
 
-VERSIONS_FILE = REPO_DIR / "ml" / "model_versions.json"
+VERSIONS_FILE = REPO_DIR / "backend" / "model_versions.json"
 LOG_FILE = REPO_DIR / "logs" / "model_changes.jsonl"
 
 _lock = threading.Lock()
 _hash_cache = {}            # path -> (size, mtime_ns, sha256): a 45 MB file is only hashed again after it changes
+
+
+# System info page columns, per model key: (feature, who made it, model). The three core features are whole-team work.
+TEAM = "Whole team"
+ABOUT = {
+    "face_recognition": ("Face recognition (core)", TEAM, "ResNet-18, 512-d embedding, triplet loss"),
+    "anti_spoofing": ("Anti-spoofing (core)", TEAM, "MobileNetV2, partially fine-tuned"),
+    "emotion": ("Emotion detection (core)", TEAM, "ResNet-18, fine-tuned, 7 classes"),
+    "live_face_scan": ("AI enrolment scan", "Nguyen Duc Manh", "MobileNetV3-Small, face-quality score"),
+    "glasses_detection": ("Glasses detection", "Do Trinh Thuan Minh", "MobileNetV3-Small, binary classifier"),
+    "mask_detection": ("Face mask detection", "Nguyen Hong Minh", "No neural network: colour rule on face landmarks"),
+    "gesture": ("Hand-gesture recognition", "Do Minh Thanh", "MLP on 21 hand landmarks (63 → 256 → 128)"),
+    "hand_landmarker": ("Hand-gesture recognition", "Do Minh Thanh", "MediaPipe Hand Landmarker (pre-trained)"),
+    "face_detector": ("Face detection (shared)", TEAM, "YuNet (pre-trained)"),
+    "person_detector": ("Multi-camera tracking", "Le Mai Chi", "YOLO11n (pre-trained, not fine-tuned)"),
+}
 
 
 def _env_path(env, default):
@@ -37,6 +53,9 @@ def models():
         ("emotion", "Emotion", weights_file("emotion")),
         ("live_face_scan", "Live face scan (frame quality)", weights_file("live_face_scan")),
         ("glasses_detection", "Glasses detection", weights_file("glasses_detection")),
+        ("mask_detection", "Face mask detection (rule-based, no weights)", REPO_DIR / "ml" / "mask_detection" / "infer.py"),
+        ("gesture", "Hand gesture", weights_file("gesture")),
+        ("hand_landmarker", "Hand landmarker (MediaPipe)", REPO_DIR / "ml" / "gesture" / "hand_landmarker.task"),
         ("face_detector", "Face detector (YuNet)",
          _env_path("HAWKEYE_FACE_DETECTOR", REPO_DIR / "ml" / "face_recognition" / "models" / "face_detection_yunet_2023mar.onnx")),
         ("person_detector", "Person detector (YOLO11n)", _env_path("HAWKEYE_PERSON_DETECTOR", REPO_DIR / "ml" / "tracking" / "yolo11n.pt")),
@@ -80,13 +99,14 @@ def current():
     out = []
     for key, label, path in models():
         v = versions.get(key, {})
-        row = {"key": key, "label": label, "file": _rel(path), "found": path.is_file(),
+        feature, owner, model = ABOUT.get(key, (label, None, None))
+        row = {"key": key, "label": label, "feature": feature, "owner": owner, "model": model, "file": _rel(path), "found": path.is_file(),
                "version": v.get("version"), "note": v.get("note"), "modified": None, "size": None, "sha256": None}
         if row["found"]:
             st = path.stat()
             row.update(modified=_iso(st.st_mtime), size=st.st_size, sha256=_sha256(path, st.st_size, st.st_mtime_ns))
         out.append(row)
-    return out
+    return sorted(out, key=lambda row: row["owner"] != TEAM)      # whole-team rows first, order kept otherwise
 
 
 def history():

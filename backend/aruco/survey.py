@@ -9,7 +9,7 @@ Input: data/result.yaml (fill in the numbers; "A-B: 1.23" = tape from A to B).
 Output: data/result_solved.json + a table with the error of every
 point and of every tape distance.
 
-Run: python ml/aruco/survey.py [path/to/result.yaml]
+Run: python backend/aruco/survey.py [path/to/result.yaml]
 """
 import json
 import sys

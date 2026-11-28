@@ -47,11 +47,11 @@ class Engine:
                  sum(f.status == "ready" for f in self.features.values()))
         return self
 
-    def process_frame(self, cam_id, image, t):
+    def process_frame(self, cam_id, image, t, disabled=()):
         pipeline = self.pipelines.get(cam_id)
         if pipeline is None:
             raise KeyError(f"Unknown camera '{cam_id}'. Add it to backend/pipeline.json.")
-        return pipeline.process(image, t)
+        return pipeline.process(image, t, disabled)
 
     def status(self):
         return {

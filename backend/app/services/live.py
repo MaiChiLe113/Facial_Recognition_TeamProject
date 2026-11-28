@@ -13,7 +13,7 @@ import threading
 import time
 from collections import Counter, deque
 
-from . import floor_map
+from . import floor_map, live_features, live_log
 
 BOUNDARY = "frame"
 JPEG_QUALITY = 80
@@ -27,6 +27,9 @@ HANDOFF_S = 3.0              # door handoff: a check-in names the one track at t
 
 _COLORS = [(66, 135, 245), (52, 199, 89), (255, 149, 0), (175, 82, 222), (255, 59, 48), (90, 200, 250)]   # BGR
 _OK, _BAD, _UNKNOWN = (80, 190, 80), (60, 60, 230), (0, 170, 255)
+# MediaPipe hand points joined by a line (0 = wrist; thumb 1-4, index 5-8, middle 9-12, ring 13-16, little 17-20)
+_HAND_BONES = ((0, 1), (1, 2), (2, 3), (3, 4), (0, 5), (5, 6), (6, 7), (7, 8), (5, 9), (9, 10), (10, 11), (11, 12),
+               (9, 13), (13, 14), (14, 15), (15, 16), (13, 17), (17, 18), (18, 19), (19, 20), (0, 17))
 
 
 class LiveCamera:
@@ -265,6 +268,8 @@ def _draw(img, ctx, names, role=None, cam=None, now=None):
         parts = ["Spoof" if live is False else (name or "Unknown")]
         if f.get("emotion"):
             parts.append(f["emotion"])
+        if f.get("mask"):
+            parts.append("mask")
         cv2.rectangle(img, (x, y), (x + w, y + h), color, 2)
         labels.append((x, y, w, h, " | ".join(parts), color, 2))
         faces.append({"box": [x, y, w, h], "name": name, "student_id": f.get("student_id"), "live": live,
@@ -272,8 +277,20 @@ def _draw(img, ctx, names, role=None, cam=None, now=None):
                       "emotion": f.get("emotion"), "held": bool(f.get("held"))})
         if "glasses" in f:
             faces[-1].update(glasses=f["glasses"], glasses_score=f["glasses_score"])
+        if "mask" in f:
+            faces[-1].update(mask=f["mask"], mask_score=f["mask_score"])
+    hands = []
+    for hand in getattr(ctx, "extras", {}).get("gesture", []):
+        points = [(int(px), int(py)) for px, py in hand["points"]]
+        for a, b in _HAND_BONES:
+            cv2.line(img, points[a], points[b], _UNKNOWN, 2, cv2.LINE_AA)
+        for point in points:
+            cv2.circle(img, point, 3, (255, 255, 255), -1, cv2.LINE_AA)
+        x, y, w, h = (int(v) for v in hand["box"])
+        labels.append((x, y, w, h, hand["label"], _UNKNOWN, 1))
+        hands.append({"label": hand["label"], "score": hand["score"], "box": [x, y, w, h]})
     _draw_labels(img, labels)
-    return {"people": people, "faces": faces}
+    return {"people": people, "faces": faces, "hands": hands}
 
 
 def process(engine, cam_id, data):
@@ -289,7 +306,8 @@ def process(engine, cam_id, data):
         names = _names_for(pipeline.role)
         now = time.time()
         started = time.perf_counter()
-        ctx = engine.process_frame(cam_id, img, now)
+        features = live_features.enabled()
+        ctx = engine.process_frame(cam_id, img, now, disabled=live_features.disabled_stages())
         _vote_names(cam, ctx.faces, now)
         cam.people = {k: v for k, v in cam.people.items() if now - v["t"] <= FORGET_PERSON_S}
         if pipeline.role == "attendance":
@@ -302,6 +320,7 @@ def process(engine, cam_id, data):
             cam.fps = 0.8 * cam.fps + 0.2 / max(now - cam.last_seen, 1e-3)
         cam.last_seen = now
         cam.summary = {**summary, "role": pipeline.role, "frame_ms": round((time.perf_counter() - started) * 1000)}
+        live_log.add_frame(cam_id, summary["faces"], img.shape[1], img.shape[0], cam.summary["frame_ms"], features)
         if ok:
             cam.jpeg, cam.seq = jpeg.tobytes(), cam.seq + 1
         return cam.summary

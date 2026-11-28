@@ -10,7 +10,7 @@ numpy>=1.26
 pillow>=10.0
 pillow-heif>=0.16
 opencv-python>=4.9,<5     # one OpenCV package only: ultralytics needs this one; <5 because OpenCV 5 has no CascadeClassifier
-# Model training / evaluation scripts (ml/anti_spoofing) and floor calibration (ml/aruco)
+# Model training / evaluation scripts (ml/anti_spoofing) and floor calibration (backend/aruco)
 scikit-learn>=1.4
 scipy>=1.11
 # Live person detector (backend/app/pipeline/detector.py, YOLO11n); also downloads ml/tracking/yolo11n.pt on first use

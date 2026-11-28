@@ -1,6 +1,6 @@
 """Person boxes on cam_1 / cam_2 -> positions on the 2D Room 204 map (the live tracking map and its door events).
 
-Feet = bottom-centre of the box, projected with the camera's floor homography (data/calibration/, made by ml/aruco)
+Feet = bottom-centre of the box, projected with the camera's floor homography (data/calibration/, made by backend/aruco)
 to map fractions (x 0 left -> 1 right, y 0 top -> 1 bottom, room204_map.json convention).
 """
 import json

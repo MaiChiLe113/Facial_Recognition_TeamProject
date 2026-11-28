@@ -5,10 +5,10 @@ bottom edge of the paper, extrapolated from the square (A4 sheets of markers/*.p
 standing on their bottom edge). It may fall just outside the frame; that is fine. A bent, held
 or tilted sheet makes it wrong by several pixels: check data/pins_<camera>_check.png and re-click with --fix.
 
-  python ml/aruco/pin_points.py cam1        # cam1_fixed.jpg -> pins_cam1.json
-  python ml/aruco/pin_points.py cam2        # cam2_fixed.jpg -> pins_cam2.json
-  python ml/aruco/pin_points.py cam2 --fix M0  # re-click an automatic point that is off (M0,M6 for several)
-  python ml/aruco/pin_points.py cam1 --doors   # also ask for the two optional door corners
+  python backend/aruco/pin_points.py cam1        # cam1_fixed.jpg -> pins_cam1.json
+  python backend/aruco/pin_points.py cam2        # cam2_fixed.jpg -> pins_cam2.json
+  python backend/aruco/pin_points.py cam2 --fix M0  # re-click an automatic point that is off (M0,M6 for several)
+  python backend/aruco/pin_points.py cam1 --doors   # also ask for the two optional door corners
 
 Always click where the point TOUCHES THE FLOOR:
   standing marker = middle of the BOTTOM EDGE OF THE PAPER (not of the black square)
@@ -17,7 +17,7 @@ Always click where the point TOUCHES THE FLOOR:
 Keys: left click = place    i j k l = move 1 px    Enter / Space = confirm, next point
       s = skip (point not visible)    u = back one point    q / Esc = save and quit
 Running it again loads your saved clicks; press Enter to keep one.
-Then  python ml/aruco/fit_floor.py  fits the camera to these pins and prints the error of each one.
+Then  python backend/aruco/fit_floor.py  fits the camera to these pins and prints the error of each one.
 """
 import argparse
 import json
@@ -195,7 +195,7 @@ def main():
         cv2.putText(view, k, (x + 8, y - 6), cv2.FONT_HERSHEY_SIMPLEX, 0.6, col, 2)
     cv2.imwrite(str(DATA / f"pins_{a.camera}_check.png"), view)
     print(f"Look at data/pins_{a.camera}_check.png (red = clicked, magenta = automatic)")
-    print("Next: python ml/aruco/fit_floor.py  (fits the camera, prints the error of each pin)")
+    print("Next: python backend/aruco/fit_floor.py  (fits the camera, prints the error of each pin)")
 
 
 if __name__ == "__main__":

@@ -15,17 +15,31 @@ cosine threshold ≥ 0.5254 (Euclidean ≤ 0.9743). On 3,314 independent holdout
 
 The Features demo page (`backend/app/services/features_demo.py`) also uses the YuNet file below to find faces; without it, it falls back to OpenCV's Haar cascade and loads fewer enrolment photos.
 
-## Demo weights
+## Weights
 
-The checked-in `face_recognition.pt` contains the camera-fine-tuned triplet model. Its matching policy
-averages and normalizes each student's
-enrolment embeddings. A match requires a cosine similarity of at least 0.692213 (rounded) and a
-lead of more than 0.025 over the runner-up.
+| File | What it is |
+| --- | --- |
+| `face_recognition.pt` | **Loaded by the app.** The triplet + cosine model selected by notebook 03 (formerly `verification_fp32_v1/selected_model.pt`, SHA-256 `cf2fdf99…`). Threshold 0.525354, best enrolment photo per student. |
+| `face_recognition_draft.pt` | The camera fine-tuned variant (formerly `face_recognition.pt`). Mean enrolment embedding per student, threshold 0.692213, lead of more than 0.025 over the runner-up. Not loaded by default. |
 
-Pull the repo, restart the backend and reset the Features page's face threshold slider to use the model
-default. The gallery is recomputed for the new weights. Set `HAWKEYE_DRIVE_ROOT` to the folder containing
-`AppliedML/` if it is outside the configured Drive location. `HAWKEYE_FACE_RECOGNITION_WEIGHTS` can point
-to a different checkpoint for comparison.
+Set `HAWKEYE_FACE_RECOGNITION_WEIGHTS` to compare. After changing weights, reset the Features demo's face threshold
+slider; the gallery is recomputed automatically.
+
+## Doorway replay
+
+`python ml/face_recognition/replay_doorway.py [threshold ...]` replays the labelled doorway faces of takes 1 and 3
+through the app's detector, crop, gallery (114 enrolment photos, 5 students) and matching rule.
+
+| 194 labelled doorway faces, takes 1 and 3 | Correct | Wrong name | Unknown | Named although removed from the gallery |
+| --- | --- | --- | --- | --- |
+| `face_recognition.pt` (app default, threshold 0.525) | 114 | 73 | 7 | 178 |
+| `face_recognition.pt` at threshold 0.70 | 37 | 4 | 153 | 7 |
+| `face_recognition_draft.pt` (threshold 0.692) | 49 | 5 | 140 | 9 |
+
+Raising the default model's threshold: 0.60 gives 100 correct, 56 wrong, 111 removed-identity names; 0.65 gives 80, 30,
+49; 0.75 gives 19, 0, 0. These are development numbers (see the README at the repo root).
+
+## Earlier camera study (draft weights)
 
 [Notebook 03](03_evaluate_verification.ipynb) records calibration on take 1 and comparison on take 3.
 On the same 68 annotated camera crops, the camera profile gave 21 correct, one wrong, and 46 `Unknown`.
