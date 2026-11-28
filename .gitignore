@@ -59,3 +59,6 @@ data/calibration/*.bak
 ml/live_face_scan/KE_HOACH.md
 ml/live_face_scan/RESUME.md
 ml/live_face_scan/TEST.md
+
+# Agent notes: kept on each machine only, not in the repo
+.agents/
