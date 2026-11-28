@@ -40,7 +40,8 @@ def status():
 
 @router.post("/infer")
 async def infer(request: Request, features: str = ",".join(FEATURES), client: str = "default",
-                threshold: float | None = None, liveness_threshold: float | None = None):
+                threshold: float | None = None, liveness_threshold: float | None = None,
+                match_run: int | None = None):
     chosen = [f for f in features.split(",") if f]
     unknown = [f for f in chosen if f not in DEMO_FEATURES]
     if unknown:
@@ -49,7 +50,7 @@ async def infer(request: Request, features: str = ",".join(FEATURES), client: st
         raise HTTPException(400, "threshold must be a number between -1 and 1.")
     if liveness_threshold is not None and not 0.0 <= liveness_threshold <= 1.0:
         raise HTTPException(400, "liveness_threshold must be a number between 0 and 1.")
-    result = demo.analyze(await _image(request), chosen, client, threshold, liveness_threshold)
+    result = demo.analyze(await _image(request), chosen, client, threshold, liveness_threshold, match_run=match_run)
     result["log_rows"] = demo.frame_log_rows(result, chosen, client)
     return result
 
