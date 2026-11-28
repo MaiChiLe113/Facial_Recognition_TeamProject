@@ -55,7 +55,8 @@ GLASSES_WINDOW = 3          # same for glasses (ml/glasses_detection): the scan 
 # The checkpoint's threshold (EER on LCC-FASD dev) is 0.024: nearly every webcam frame, a printed photo or a phone
 # screen included, scores above it. Like QUALITY_THRESHOLD_WEBCAM, the scan uses its own bar on the mean P(live).
 # None = the checkpoint's value. Set from logs/enrol_frames.jsonl "live_score" (real scan vs photo attack).
-LIVENESS_THRESHOLD_WEBCAM = None
+# 0.4 keeps the scan's bar where it was apart from the checkpoint's default (Features demo, cameras).
+LIVENESS_THRESHOLD_WEBCAM = 0.4
 SESSION_TTL = 30 * 60
 FRAME_LOG = None            # logs/enrol_frames.jsonl when None: quality / pose / reason of every scored frame
 FAIL_LOG = None             # logs/enrol_failures.jsonl in the repo when None (tests point it elsewhere)

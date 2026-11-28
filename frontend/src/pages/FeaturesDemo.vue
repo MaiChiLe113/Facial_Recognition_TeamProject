@@ -181,6 +181,7 @@ async function tick() {
     if (!blob || run !== cameraRun) return
     const r = await inferFrame(blob, chosen.value, clientId, recTh.custom.value, liveTh.custom.value)
     if (run !== cameraRun) return                // the camera was turned off (or on again) while waiting: drop it
+    if (!chosen.value.length) return             // everything was deselected while waiting: do not draw it again
     backendUp.value = !r.offline
     faces.value = r.faces || []
     hands.value = r.hands || []
@@ -194,7 +195,18 @@ async function tick() {
 
 function toggle(key) {
   selected.value[key] = !selected.value[key]
-  if (!chosen.value.length) faces.value = []
+  clearUnselected()
+}
+
+const allSelected = computed(() => chosen.value.length === FEATURES.length)
+function toggleAll() {
+  const on = !allSelected.value
+  selected.value = Object.fromEntries(FEATURES.map((f) => [f.key, on]))
+  clearUnselected()
+}
+
+function clearUnselected() {
+  if (!chosen.value.length) { faces.value = []; errors.value = {} }
   if (!selected.value.gesture) hands.value = []
 }
 
@@ -227,6 +239,7 @@ const shownRows = computed(() => faceRows.value.slice(-LOG_SHOWN).reverse())    
 const noFaceFrames = computed(() => sessionRows.value.length - faceRows.value.length)
 const clock = (iso) => String(iso).slice(11, 19)
 const pct = (v) => (v == null ? '' : ` ${Math.round(v * 100)}%`)
+const barWidth = (v) => `${Math.min(1, Math.max(0, v)) * 100}%`      // match scores: 0..1 (negative shows empty)
 
 function lines(f) {
   const out = []
@@ -301,7 +314,12 @@ function lines(f) {
         </section>
 
         <section class="card panel">
-          <header class="card-head"><h2>Features</h2><span class="muted small">{{ chosen.length }} selected</span></header>
+          <header class="card-head"><h2>Features</h2>
+            <span class="fd-head-actions">
+              <span class="muted small">{{ chosen.length }} selected</span>
+              <button class="btn" type="button" @click="toggleAll">{{ allSelected ? 'Deselect all' : 'Select all' }}</button>
+            </span>
+          </header>
           <label v-for="f in FEATURES" :key="f.key" class="fd-option">
             <input type="checkbox" :checked="selected[f.key]" @change="toggle(f.key)" />
             <span class="grow">
@@ -314,9 +332,6 @@ function lines(f) {
             <span class="grow">
               <strong>Recognition threshold: {{ recTh.shown.value.toFixed(2) }}
                 <span class="muted small">{{ recTh.custom.value == null ? '(model default)' : '(custom)' }}</span></strong>
-              <small class="muted">A face is named only when its similarity is at least this. Higher = stricter (fewer wrong names, more
-                "Unknown"); lower = more lenient (more wrong names). Mixed enrolment uses a minimum of 0.74 for faces with glasses.
-                <template v-if="recTh.def.value != null">Model default: {{ recTh.def.value.toFixed(2) }}.</template></small>
               <span class="fd-slider">
                 <input type="range" :min="recTh.lo" :max="recTh.hi" step="0.01" :value="recTh.shown.value" @input="recTh.set($event.target.value)" />
                 <input type="number" :min="recTh.lo" :max="recTh.hi" step="0.01" :value="recTh.shown.value.toFixed(2)" @change="recTh.set($event.target.value)" />
@@ -328,9 +343,6 @@ function lines(f) {
             <span class="grow">
               <strong>Liveness threshold: {{ liveTh.shown.value.toFixed(3) }}
                 <span class="muted small">{{ liveTh.custom.value == null ? '(model default)' : '(custom)' }}</span></strong>
-              <small class="muted">A face counts as live only when its live score is at least this. Higher = stricter (fewer spoofs accepted,
-                more real faces rejected); lower = more lenient (printed photos and screens may pass).
-                <template v-if="liveTh.def.value != null">Model default: {{ liveTh.def.value.toFixed(3) }}.</template></small>
               <span class="fd-slider">
                 <input type="range" :min="liveTh.lo" :max="liveTh.hi" step="0.001" :value="liveTh.shown.value" @input="liveTh.set($event.target.value)" />
                 <input type="number" :min="liveTh.lo" :max="liveTh.hi" step="0.001" :value="liveTh.shown.value.toFixed(3)" @change="liveTh.set($event.target.value)" />
@@ -382,6 +394,31 @@ function lines(f) {
         </section>
 
         <section v-if="selected.face_recognition" class="card panel">
+          <header class="card-head"><h2>Live match scores</h2><span class="muted small">similarity, not a probability</span></header>
+          <template v-for="(f, i) in faces" :key="'m' + i">
+            <p v-if="faces.length > 1" class="small"><strong>Face {{ i + 1 }}</strong></p>
+            <p v-if="f.recognition_skipped" class="empty">Not compared: this face was marked as a spoof.</p>
+            <template v-else-if="f.scores?.length">
+              <ul class="fd-people">
+                <li v-for="(s, j) in f.scores" :key="s.student_id">
+                  <span class="fd-score-name" :class="{ top: j === 0 }">{{ s.name }}</span>
+                  <span class="fd-score-bar">
+                    <span class="fill" :class="{ named: s.student_id === f.student_id }" :style="{ width: barWidth(s.similarity) }"></span>
+                    <span v-if="f.recognition_threshold != null" class="cut" :style="{ left: barWidth(f.recognition_threshold) }"></span>
+                  </span>
+                  <span class="mono">{{ s.similarity.toFixed(3) }}</span>
+                </li>
+              </ul>
+              <p class="muted small">
+                <template v-if="f.recognition_threshold != null">Cutoff {{ f.recognition_threshold.toFixed(2) }} (line). </template>
+                <template v-if="f.scores.length > 1">Lead over 2nd: {{ (f.scores[0].similarity - f.scores[1].similarity).toFixed(3) }}.</template>
+              </p>
+            </template>
+          </template>
+          <p v-if="!faces.length" class="empty">{{ camOn ? 'Waiting for a face…' : 'Turn the camera on to see the scores.' }}</p>
+        </section>
+
+        <section class="card panel">
           <header class="card-head"><h2>Registered students</h2>
             <button class="btn" type="button" :disabled="!registered" @click="loadRegistered(true)">Reload</button>
           </header>
@@ -432,6 +469,7 @@ function lines(f) {
 .fd-skeleton .bone { stroke: #f0a020; stroke-width: 3; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .fd-skeleton .joint { fill: #fff; stroke: #f0a020; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .fd-lines { padding: 0; margin: 10px 0 0; }
+.fd-head-actions { display: flex; gap: 10px; align-items: center; }
 .fd-log { max-height: 340px; overflow: auto; }
 .fd-log table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .fd-log th { text-align: left; color: var(--muted); font-weight: 500; position: sticky; top: 0; background: var(--card); }
@@ -447,6 +485,12 @@ function lines(f) {
 .fd-bad { background: var(--danger-soft); color: var(--danger); }
 .fd-people { list-style: none; margin: 0; padding: 0; }
 .fd-people li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+.fd-score-name { width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fd-score-name.top { font-weight: 600; }
+.fd-score-bar { position: relative; flex: 1; height: 10px; background: var(--line); border-radius: 5px; }
+.fd-score-bar .fill { position: absolute; inset: 0 auto 0 0; background: var(--muted); border-radius: 5px; }
+.fd-score-bar .fill.named { background: var(--green); }
+.fd-score-bar .cut { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--danger); }
 .fd-toast { position: fixed; right: 24px; bottom: 24px; z-index: 50; max-width: min(420px, calc(100vw - 48px)); padding: 12px 16px;
   border-radius: 10px; color: #fff; font-size: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.22); cursor: pointer; word-break: break-word; }
 .fd-toast.ok { background: var(--green); }

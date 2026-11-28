@@ -168,7 +168,16 @@ def analyze(image, features, client="default", threshold=None, liveness_threshol
                                 recognition_skipped="spoof")
                     continue
                 crop = crop_face(image, box, "face_recognition")
-                student_id, similarity, cutoff = gallery.identify_face(infer, crop, profiles, threshold, face.get("glasses"))
+                glasses = face.get("glasses")
+                if glasses is None and profiles[1] is not None:
+                    glasses = gallery._eyewear(crop)        # once, so the name and the score list use the same view
+                student_id, similarity, cutoff = gallery.identify_face(infer, crop, profiles, threshold, glasses)
+                try:                                        # extra display values: never lose the name over them
+                    scores = gallery.match_scores(infer, crop, profiles, glasses)
+                    face["scores"] = [{"student_id": sid, "name": names.get(sid, sid), "similarity": round(value, 4)}
+                                      for sid, value in sorted(scores.items(), key=lambda item: item[1], reverse=True)]
+                except Exception as e:  # noqa: BLE001
+                    errors["match_scores"] = f"{type(e).__name__}: {e}"
                 face.update(student_id=student_id, name=names.get(student_id) if student_id else None,
                             similarity=similarity, registered=bool(profiles[0]), recognition_threshold=cutoff)
         run("face_recognition", recognise)

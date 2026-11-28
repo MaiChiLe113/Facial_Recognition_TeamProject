@@ -285,6 +285,16 @@ def identify_face(infer, crop, profiles, threshold, glasses=None):
     return student_id, score, threshold
 
 
+def match_scores(infer, crop, profiles, glasses=None):
+    """{student_id: similarity} of one face against every registered student, using the same gallery view as
+    identify_face. For display only: identify_face decides the name."""
+    full, bare = profiles
+    strategy = infer.matching_strategy()
+    if bare is not None and strategy == "centroid" and glasses is False:
+        full = bare
+    return infer.similarity_scores(infer.embed(crop), full, gallery_strategy=strategy)
+
+
 _reload_wanted = threading.Event()
 
 

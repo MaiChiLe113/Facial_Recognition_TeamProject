@@ -38,7 +38,7 @@ from app.services import gallery as G  # noqa: E402
 SRC = Path(__file__).parent / "anti_spoofing_v1.pt"   # start from v1: anti_spoofing.pt (loaded by the app) is v2
 OUT = Path(__file__).parent / "anti_spoofing_v2.pt"
 FOLDS, EPOCHS, LR, BATCH, FREEZE_UNTIL = 4, 6, 1e-4, 16, 14
-THRESHOLD = 0.4   # held-out: ~19 % of spoofs accepted (mostly tiny avatars), ~12 % of live frames rejected; see the table
+THRESHOLD = 0.023884648457169533   # app default (user decision): v1's value, picked on v1's scores, not v2's; see the table
 SKIP = {"student_card_image", "video data"}
 PHONE_PREFIXES = ("fake", "1795836404", "1795842868")   # photos of a phone screen: never real data
 

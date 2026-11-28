@@ -4,6 +4,8 @@ Newest first. Add a line when the user decides something; do not reopen a decisi
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-11-28 | Anti-spoofing keeps the v2 model with v1's default threshold (0.0239). Replaces the 0.7 default below; the enrolment scan stays at 0.4 | User request: 0.7 rejected the user's real face. Spoof acceptance at 0.0239 on v2 not measured |
+| 2026-11-28 | Anti-spoofing default threshold 0.7 (inside the weights) for the Features demo and the cameras; the enrolment scan stays at 0.4 (`LIVENESS_THRESHOLD_WEBCAM`) | User request: 0.4 was too low. Spoof benefit of 0.7 not yet measured |
 | 2026-11-28 | Anti-spoofing v1 is kept, moved from the repo root to `ml/anti_spoofing/anti_spoofing_v1.pt` | User request: keep v1 |
 | 2026-11-28 | The app runs anti-spoofing v2 (threshold 0.4), copied over `anti_spoofing.pt` | User request |
 | 2026-11-28 | In-app Wi-Fi guide page (`/guide/lan`) removed; `docs/LAN_DEMO.md` stays. Replaces that part of the 2026-11-24 decision | User request |
