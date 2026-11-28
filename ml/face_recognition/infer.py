@@ -164,6 +164,11 @@ def identify(face_crop, gallery, threshold):
         return None, 0.0
     query = embed(face_crop).astype(np.float64)
     scores = similarity_scores(query, gallery, gallery_strategy=_state.get("gallery_strategy", "best_photo"))
+    return identify_from_scores(scores, threshold)
+
+
+def identify_from_scores(scores, threshold):
+    """Apply the checkpoint cutoff and minimum lead to cosine scores."""
     if not scores:
         return None, 0.0
     if threshold is None:

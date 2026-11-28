@@ -179,7 +179,7 @@ async function tick() {
   try {
     const blob = await frameBlob()
     if (!blob || run !== cameraRun) return
-    const r = await inferFrame(blob, chosen.value, clientId, recTh.custom.value, liveTh.custom.value)
+    const r = await inferFrame(blob, chosen.value, clientId, recTh.custom.value, liveTh.custom.value, run)
     if (run !== cameraRun) return                // the camera was turned off (or on again) while waiting: drop it
     if (!chosen.value.length) return             // everything was deselected while waiting: do not draw it again
     backendUp.value = !r.offline

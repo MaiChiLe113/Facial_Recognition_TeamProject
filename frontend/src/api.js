@@ -229,10 +229,11 @@ export async function fetchFeatureStatus() {
 // threshold: optional face-recognition cosine threshold; livenessThreshold: optional anti-spoofing score
 // threshold (0..1). null = the one saved in the weights.
 // The answer carries log_rows: the frame's lines for the session log shown on the page.
-export async function inferFrame(blob, features, client, threshold = null, livenessThreshold = null) {
+export async function inferFrame(blob, features, client, threshold = null, livenessThreshold = null, matchRun = null) {
   try {
     const extra = (threshold == null ? '' : `&threshold=${threshold}`)
       + (livenessThreshold == null ? '' : `&liveness_threshold=${livenessThreshold}`)
+      + (matchRun == null ? '' : `&match_run=${matchRun}`)
     const res = await fetch(`/api/features-demo/infer?features=${features.join(',')}&client=${client}${extra}`,
       { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob })
     if (!res.ok) return { faces: [], errors: { backend: `answered ${res.status}` }, offline: false }

@@ -21,8 +21,10 @@ from collections import deque
 from ..config import REPO_DIR
 from ..core.ml_models import DEMO_FEATURES, crop_face, load_infer, weights_status
 from . import gallery
+from .live import HOLD_IOU, HOLD_SECONDS, _iou
 
 LIVENESS_FRAMES = 10
+MATCH_FRAMES = 3
 MIN_FACE_PX = 36     # webcam faces smaller than this are too far away for the models (as before: 60 px * 0.6)
 
 _lock = threading.Lock()
@@ -31,6 +33,29 @@ LOG_COLUMNS = ["time", "client", "features", "face", "name", "student_id", "simi
                "emotion", "emotion_score", "box_x", "box_y", "box_w", "box_h", "frame_ms", "errors"]
 _log_lock = threading.Lock()
 _live_buffers = {}   # client id -> deque of recent crops of the main face
+_match_buffers = {}  # client id -> (session, glasses, box, recent timestamped scores)
+
+
+def _average_match_scores(client, session, glasses, box, scores):
+    """Average recent scores for one face with the same enrolment view."""
+    now = time.monotonic()
+    with _lock:
+        expired = [key for key, (_, _, _, frames) in _match_buffers.items()
+                   if now - frames[-1][0] > HOLD_SECONDS]
+        for key in expired:
+            del _match_buffers[key]
+        frames = deque(maxlen=MATCH_FRAMES)
+        previous = _match_buffers.get(client)
+        if previous is not None:
+            previous_session, previous_glasses, previous_box, saved = previous
+            if (previous_session == session and previous_glasses == glasses
+                    and _iou(previous_box, box) >= HOLD_IOU and saved[-1][1].keys() == scores.keys()):
+                frames = saved
+        frames.append((now, scores))
+        while now - frames[0][0] > HOLD_SECONDS:
+            frames.popleft()
+        _match_buffers[client] = (session, glasses, box, frames)
+        return {sid: sum(frame[sid] for _, frame in frames) / len(frames) for sid in scores}
 
 
 def _find_faces(image):
@@ -88,7 +113,7 @@ def status():
     return out
 
 
-def analyze(image, features, client="default", threshold=None, liveness_threshold=None):
+def analyze(image, features, client="default", threshold=None, liveness_threshold=None, *, match_run=None):
     """Run the selected features on one BGR frame. Returns {"faces": [...], "errors": {...}, "ms": ...}.
     threshold: cosine threshold for face recognition; liveness_threshold: minimum live score (0..1) for
     anti-spoofing. None = the one saved in the weights."""
@@ -154,10 +179,18 @@ def analyze(image, features, client="default", threshold=None, liveness_threshol
                     face.update(mask=bool(r["mask"]), mask_score=r["score"])
         run("mask_detection", detect_mask)
 
+    use_average = (client != "default" and "face_recognition" in features and len(faces) == 1
+                   and faces[0].get("live") is not False)
+    if not use_average:
+        with _lock:
+            _match_buffers.pop(client, None)
+
     if "face_recognition" in features and boxes:
         def recognise(infer):
             gallery.load_registered()
             if gallery.is_loading():         # first load still running: do not block the frame
+                with _lock:
+                    _match_buffers.pop(client, None)
                 for face in faces:
                     face.update(student_id=None, name=None, similarity=0.0, registered=False, loading=True)
                 return
@@ -174,9 +207,14 @@ def analyze(image, features, client="default", threshold=None, liveness_threshol
                 student_id, similarity, cutoff = gallery.identify_face(infer, crop, profiles, threshold, glasses)
                 try:                                        # extra display values: never lose the name over them
                     scores = gallery.match_scores(infer, crop, profiles, glasses)
+                    if use_average:
+                        scores = _average_match_scores(client, match_run, glasses, box, scores)
+                        student_id, similarity = infer.identify_from_scores(scores, cutoff)
                     face["scores"] = [{"student_id": sid, "name": names.get(sid, sid), "similarity": round(value, 4)}
                                       for sid, value in sorted(scores.items(), key=lambda item: item[1], reverse=True)]
                 except Exception as e:  # noqa: BLE001
+                    with _lock:
+                        _match_buffers.pop(client, None)
                     errors["match_scores"] = f"{type(e).__name__}: {e}"
                 face.update(student_id=student_id, name=names.get(student_id) if student_id else None,
                             similarity=similarity, registered=bool(profiles[0]), recognition_threshold=cutoff)
