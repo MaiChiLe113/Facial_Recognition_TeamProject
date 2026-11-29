@@ -1,0 +1,50 @@
+Evaluation split: 7580 images (314 live, 7266 spoof)
+Scoring anti_spoofing_v1.pt on NVIDIA GeForce RTX 4060 Laptop GPU
+{
+  "recorded_at": "2026-11-29T19:28:45+07:00",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "accelerator": "NVIDIA GeForce RTX 4060 Laptop GPU",
+  "torch": "2.6.0+cu124",
+  "dataset": "Kaggle faber24/lcc-fasd version 1, LCC_FASD_evaluation",
+  "input": "Dataset image, PIL RGB, bilinear resize to 224x224, ImageNet normalization",
+  "scoring": "Single-image sigmoid, no temporal averaging",
+  "checkpoint": "ml/anti_spoofing/anti_spoofing_v1.pt",
+  "sha256": "8a6c289f62fbf9e6426d936191681a2db6aba160b1da9671546e5a5c7371b652",
+  "checkpoint_threshold": 0.023884648457169533,
+  "checkpoint_meta": {
+    "dev_auc": 0.9916119291397834,
+    "threshold_mode": "eer",
+    "freeze_until": 14,
+    "epochs": 10,
+    "lr": 0.0003,
+    "batch_size": 64,
+    "n_train": 8299,
+    "n_dev": 2948
+  },
+  "metrics": [
+    {
+      "threshold": 0.0239,
+      "n_live": 314,
+      "n_spoof": 7266,
+      "auc": 0.9783513125437209,
+      "apcer": 0.06399669694467382,
+      "bpcer": 0.08598726114649681,
+      "acer": 0.07499197904558531,
+      "accuracy": 0.9350923482849605,
+      "spoof_accepted": 465,
+      "live_rejected": 27
+    },
+    {
+      "threshold": 0.4,
+      "n_live": 314,
+      "n_spoof": 7266,
+      "auc": 0.9783513125437209,
+      "apcer": 0.01747866776768511,
+      "bpcer": 0.1751592356687898,
+      "acer": 0.09631895171823746,
+      "accuracy": 0.9759894459102902,
+      "spoof_accepted": 127,
+      "live_rejected": 55
+    }
+  ]
+}

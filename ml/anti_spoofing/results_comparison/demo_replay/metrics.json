@@ -1,0 +1,93 @@
+{
+  "recorded_at": "2026-11-29T19:44:32+07:00",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "device": "CPU FP32",
+  "torch": "2.6.0+cu124",
+  "source_video_sha256": "c9eaca901c403581ab3b87e01252c0ee665fcc9f8205fc144cd4e04f0a49ef2b",
+  "camera_tile_xyxy": [
+    1875,
+    184,
+    2211,
+    548
+  ],
+  "requested_times_s": [
+    0,
+    2,
+    4,
+    6,
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20,
+    22,
+    24,
+    26,
+    28
+  ],
+  "capture_protocol": "One camera-call tile without the app's bounding boxes or predicted labels. One live face and one phone-displayed photograph, sampled every two seconds.",
+  "limitations": "One subject, one continuous exposure, and a compressed screen recording. Neighbouring frames are correlated. Printed photographs were absent from this segment.",
+  "preprocessing": "YuNet, min face 36 px, app anti-spoof crop with 25% margin, RGB bilinear 224x224 and shared normalization. No temporal averaging.",
+  "models": {
+    "v1": {
+      "weights_sha256": "8a6c289f62fbf9e6426d936191681a2db6aba160b1da9671546e5a5c7371b652",
+      "metrics": [
+        {
+          "threshold": 0.0239,
+          "n_live_frames": 15,
+          "n_spoof_frames": 15,
+          "auc": 1.0,
+          "apcer": 0.0,
+          "bpcer": 0.0,
+          "acer": 0.0,
+          "accuracy": 1.0,
+          "spoof_accepted": 0,
+          "live_rejected": 0
+        },
+        {
+          "threshold": 0.4,
+          "n_live_frames": 15,
+          "n_spoof_frames": 15,
+          "auc": 1.0,
+          "apcer": 0.0,
+          "bpcer": 0.0,
+          "acer": 0.0,
+          "accuracy": 1.0,
+          "spoof_accepted": 0,
+          "live_rejected": 0
+        }
+      ]
+    },
+    "v2": {
+      "weights_sha256": "654e41644edb22c0c9b70275642b9631f40466fb1698ac59543d0dff9b1159d1",
+      "metrics": [
+        {
+          "threshold": 0.0239,
+          "n_live_frames": 15,
+          "n_spoof_frames": 15,
+          "auc": 0.92,
+          "apcer": 0.06666666666666667,
+          "bpcer": 0.4666666666666667,
+          "acer": 0.26666666666666666,
+          "accuracy": 0.7333333333333333,
+          "spoof_accepted": 1,
+          "live_rejected": 7
+        },
+        {
+          "threshold": 0.4,
+          "n_live_frames": 15,
+          "n_spoof_frames": 15,
+          "auc": 0.92,
+          "apcer": 0.0,
+          "bpcer": 0.8666666666666667,
+          "acer": 0.43333333333333335,
+          "accuracy": 0.5666666666666667,
+          "spoof_accepted": 0,
+          "live_rejected": 13
+        }
+      ]
+    }
+  }
+}

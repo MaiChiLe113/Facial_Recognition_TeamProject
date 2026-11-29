@@ -1,0 +1,66 @@
+{
+  "test_set": "LCC-FASD evaluation version 1",
+  "pairs_sha256": "0dcc33781549350f6e05657731881165d897768aa06cef9e3a415c2cedcf1055",
+  "same_images_labels_and_order": true,
+  "input_precision": "FP32 with TF32 disabled",
+  "n_live": 314,
+  "n_spoof": 7266,
+  "rows": [
+    {
+      "model": "v1",
+      "weights_sha256": "8a6c289f62fbf9e6426d936191681a2db6aba160b1da9671546e5a5c7371b652",
+      "threshold": 0.0239,
+      "n_live": 314,
+      "n_spoof": 7266,
+      "auc": 0.9783662148633983,
+      "apcer": 0.06399669694467382,
+      "bpcer": 0.09235668789808917,
+      "acer": 0.07817669242138149,
+      "accuracy": 0.9348284960422164,
+      "spoof_accepted": 465,
+      "live_rejected": 29
+    },
+    {
+      "model": "v1",
+      "weights_sha256": "8a6c289f62fbf9e6426d936191681a2db6aba160b1da9671546e5a5c7371b652",
+      "threshold": 0.4,
+      "n_live": 314,
+      "n_spoof": 7266,
+      "auc": 0.9783662148633983,
+      "apcer": 0.01747866776768511,
+      "bpcer": 0.1751592356687898,
+      "acer": 0.09631895171823746,
+      "accuracy": 0.9759894459102902,
+      "spoof_accepted": 127,
+      "live_rejected": 55
+    },
+    {
+      "model": "v2",
+      "weights_sha256": "654e41644edb22c0c9b70275642b9631f40466fb1698ac59543d0dff9b1159d1",
+      "threshold": 0.0239,
+      "n_live": 314,
+      "n_spoof": 7266,
+      "auc": 0.8716726188284674,
+      "apcer": 0.12303881090008258,
+      "bpcer": 0.31210191082802546,
+      "acer": 0.217570360864054,
+      "accuracy": 0.8691292875989446,
+      "spoof_accepted": 894,
+      "live_rejected": 98
+    },
+    {
+      "model": "v2",
+      "weights_sha256": "654e41644edb22c0c9b70275642b9631f40466fb1698ac59543d0dff9b1159d1",
+      "threshold": 0.4,
+      "n_live": 314,
+      "n_spoof": 7266,
+      "auc": 0.8716726188284674,
+      "apcer": 0.03564547206165703,
+      "bpcer": 0.48089171974522293,
+      "acer": 0.25826859590344,
+      "accuracy": 0.945910290237467,
+      "spoof_accepted": 259,
+      "live_rejected": 151
+    }
+  ]
+}

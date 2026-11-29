@@ -1,0 +1,72 @@
+{
+  "purpose": "Folder metadata only; member folders used for training, not evaluation.",
+  "folders": [
+    {
+      "folder": "Hồng Minh",
+      "entries": 21,
+      "image_count": 21,
+      "extensions": {
+        ".jpg": 9,
+        ".heic": 12
+      },
+      "training_spoof_prefixes": {
+        "fake": 4,
+        "1795836404": 0,
+        "1795842868": 0
+      }
+    },
+    {
+      "folder": "Mai Chi",
+      "entries": 15,
+      "image_count": 15,
+      "extensions": {
+        ".jpeg": 8,
+        ".heic": 7
+      },
+      "training_spoof_prefixes": {
+        "fake": 0,
+        "1795836404": 0,
+        "1795842868": 0
+      }
+    },
+    {
+      "folder": "Minh Thành",
+      "entries": 28,
+      "image_count": 28,
+      "extensions": {
+        ".jpg": 28
+      },
+      "training_spoof_prefixes": {
+        "fake": 0,
+        "1795836404": 0,
+        "1795842868": 0
+      }
+    },
+    {
+      "folder": "Thuận Minh",
+      "entries": 34,
+      "image_count": 34,
+      "extensions": {
+        ".jpg": 34
+      },
+      "training_spoof_prefixes": {
+        "fake": 0,
+        "1795836404": 0,
+        "1795842868": 0
+      }
+    },
+    {
+      "folder": "Đức Mạnh",
+      "entries": 16,
+      "image_count": 16,
+      "extensions": {
+        ".jpg": 16
+      },
+      "training_spoof_prefixes": {
+        "fake": 0,
+        "1795836404": 0,
+        "1795842868": 0
+      }
+    }
+  ]
+}
