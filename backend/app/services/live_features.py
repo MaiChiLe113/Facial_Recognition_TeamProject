@@ -11,7 +11,7 @@ import threading
 FEATURES = {
     "face_recognition": ("recognize", "Face recognition", "Who is it? Always on.", True, True),
     "anti_spoofing": ("liveness", "Anti-spoofing", "Real face or a photo / phone screen? Always on.", True, True),
-    "emotion": ("emotion", "Emotion", "Facial expression of each face.", False, False),
+    "emotion": ("emotion", "Emotion", "Facial expression of each face.", True, False),
     "glasses_detection": ("glasses_detection", "Glasses detection", "Check for glasses on each face.", False, False),
     "mask_detection": ("mask_detection", "Face mask", "Is each face wearing a mask?", False, False),
     "gesture": ("gesture", "Gesture", "Hand gesture of each hand.", False, False),

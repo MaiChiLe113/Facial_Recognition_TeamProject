@@ -119,6 +119,18 @@ def sessions():
     return queries.list_sessions()
 
 
+@router.delete("/api/sessions/{session_id}")
+def delete_session(session_id: int):
+    """History page: delete one session (database only; CSV files in logs/ are kept)."""
+    try:
+        found = queries.delete_session(session_id)
+    except PermissionError as e:
+        raise HTTPException(409, str(e))
+    if not found:
+        raise HTTPException(404, f"no session {session_id}")
+    return {"removed": session_id}
+
+
 class AttendanceChange(BaseModel):
     status: Optional[str] = None
     attended: Optional[bool] = None

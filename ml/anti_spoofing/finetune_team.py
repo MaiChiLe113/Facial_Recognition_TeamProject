@@ -3,8 +3,8 @@
     HAWKEYE_DRIVE_ROOT=data python ml/anti_spoofing/finetune_team.py            # cross-validate, then train on all
     HAWKEYE_DRIVE_ROOT=data python ml/anti_spoofing/finetune_team.py --cv-only  # numbers only, writes nothing
 
-Writes ml/anti_spoofing/anti_spoofing_v2.pt (same format as anti_spoofing.pt; it does NOT replace it). Use it with
-HAWKEYE_ANTI_SPOOFING_WEIGHTS=ml/anti_spoofing/anti_spoofing_v2.pt, or copy it over anti_spoofing.pt.
+Writes ml/anti_spoofing/anti_spoofing_v2.pt (same format as anti_spoofing.pt). This is the file the app loads, so a
+run that writes it replaces the app's model.
 
 Data (cut with the pipeline's YuNet detector and the same 25 % margin as the app):
   spoof  data/AppliedML/Hồng Minh/1795836404*.jpg   a phone screen showing a face (whole photo = one phone face)
@@ -35,7 +35,7 @@ from app.core.ml_models import crop_face  # noqa: E402
 from app.pipeline.detector import detect_faces  # noqa: E402
 from app.services import gallery as G  # noqa: E402
 
-SRC = Path(__file__).parent / "anti_spoofing_v1.pt"   # start from v1: anti_spoofing.pt (loaded by the app) is v2
+SRC = Path(__file__).parent / "anti_spoofing_v1.pt"   # start from v1: the app loads anti_spoofing_v2.pt
 OUT = Path(__file__).parent / "anti_spoofing_v2.pt"
 FOLDS, EPOCHS, LR, BATCH, FREEZE_UNTIL = 4, 6, 1e-4, 16, 14
 THRESHOLD = 0.023884648457169533   # app default (user decision): v1's value, picked on v1's scores, not v2's; see the table

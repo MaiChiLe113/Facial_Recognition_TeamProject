@@ -1,7 +1,7 @@
 {
   "_note": "Version label of each model file the app infers with. Edit by hand when you replace a model . The System info page (/system) shows these next to the file's date and fingerprint, and logs every change it detects.",
   "face_recognition": { "version": "v1", "note": "Triplet + cosine, the model selected by notebook 03, threshold 0.5254 in the checkpoint (camera variant kept as face_recognition_draft.pt)" },
-  "anti_spoofing": { "version": "v2", "note": "anti_spoofing_v2 (v1 fine-tuned on team photos incl. phone-screen spoofs, finetune_team.py), threshold 0.4 in the checkpoint" },
+  "anti_spoofing": { "version": "v2", "note": "anti_spoofing_v2 (v1 fine-tuned on team photos incl. phone-screen spoofs, finetune_team.py), loaded from anti_spoofing_v2.pt, threshold 0.0239 in the checkpoint (the enrolment scan uses 0.4)" },
   "live_face_scan": { "version": "v2", "note": "06_backbones.ipynb winner: MobileNetV3-Small, Kaggle (stage A) then team photos + recorded-video faces (stage B); labels from face_recognition v1 (pinned); threshold 0.58 in the checkpoint (webcam domain)" },
   "mask_detection": { "version": "v1", "note": "MobileNetV3-Small, 112 px, fine-tuned on team photos + synthetic masks drawn from the YuNet landmarks (ml/mask_detection/train.py); threshold 0.6 in the checkpoint; leave-one-person-out AUC 0.995 on real masks" },
   "glasses_detection": { "version": "v1", "note": "MobileNetV3-Small, 112 px, threshold 0.0048 in the checkpoint (val AUC 0.992)" },

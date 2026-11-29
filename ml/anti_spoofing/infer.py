@@ -6,7 +6,7 @@ The backend loads this file through backend/app/core/ml_models.py (feature name 
 Model: MobileNetV2 (ImageNet backbone, partly fine-tuned) with a 1-logit head,
 trained by ml/anti_spoofing/train.py. sigmoid(logit) = P(live).
 
-Weights file: ml/anti_spoofing/anti_spoofing.pt (git-ignored; copy it from Drive/Colab),
+Weights file: ml/anti_spoofing/anti_spoofing_v2.pt (git-ignored; copy it from Drive/Colab),
 or set HAWKEYE_ANTI_SPOOFING_WEIGHTS to another path. The decision threshold is stored inside the
 checkpoint (chosen on the dev split), so it is not hard-coded here.
 
@@ -21,8 +21,7 @@ from pathlib import Path
 
 import numpy as np
 
-# Convention for every feature: ml/<feature>/<feature>.pt
-_DEFAULT_WEIGHTS = Path(__file__).resolve().parent / "anti_spoofing.pt"
+_DEFAULT_WEIGHTS = Path(__file__).resolve().parent / "anti_spoofing_v2.pt"
 
 MAX_FRAMES = 10  # average the score over at most the last 10 crops
 

@@ -53,6 +53,7 @@ class Fakes:
                   patch("app.pipeline.detector.detect_faces_landmarks", lambda *a, **k: self.faces),
                   patch.object(gallery, "registered_faces", lambda: ({}, {})),
                   patch.object(enrol, "CALIB_FRAMES", 0),
+                  patch.object(enrol, "LIVENESS_ENABLED", True),   # the tests keep covering the liveness gate
                   patch.object(enrol, "FRAME_LOG", Path(tempfile.gettempdir()) / "enrol_frames_test.jsonl"),
                   patch.object(enrol, "DETECT_W", 10**6)):   # the fake detector answers in full-frame pixels
             p.start()

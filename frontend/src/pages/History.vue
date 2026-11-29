@@ -2,10 +2,11 @@
 // Past sessions, the class roster of one session (Attended / Status editable) and their logs, filtered by student and date. ?student=<id> preselects a student (Logs links).
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { buildRoster, fetchCourses, fetchSessions, fetchStudents } from '../api.js'
+import { buildRoster, deleteSession, fetchCourses, fetchSessions, fetchStudents } from '../api.js'
 import ClassRoster from '../components/ClassRoster.vue'
 import EventLog from '../components/EventLog.vue'
 import { attended, formatDate, initials } from '../format.js'
+import { pendingSaves } from '../sessionSave.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -17,10 +18,23 @@ const offline = ref(false)
 const filters = ref({ student: route.query.student || '', course: '', from: '', to: '' })
 const sessionId = ref(null)          // one session picked from the list, or null for all
 
+let sessionRequest = 0           // only the newest sessions request may write: an older, slower one is stale
+const refreshing = ref(false)    // reading the sessions again after a live session was saved
+async function refreshSessions() {
+  const mine = ++sessionRequest
+  refreshing.value = true
+  const se = await fetchSessions()
+  if (mine !== sessionRequest) return
+  sessions.value = se.items
+  refreshing.value = false
+}
+watch(pendingSaves, (now, before) => { if (now < before) refreshSessions() })
+
 onMounted(async () => {
+  const mine = ++sessionRequest
   const [c, se, st] = await Promise.all([fetchCourses(), fetchSessions(), fetchStudents()])
   courses.value = c.items
-  sessions.value = se.items
+  if (mine === sessionRequest) sessions.value = se.items
   students.value = st.items
   offline.value = c.offline || se.offline || st.offline
 })
@@ -92,6 +106,19 @@ function onSaved({ studentId, row }) {
 }
 
 const toggleSession = (id) => { sessionId.value = sessionId.value === id ? null : id }
+
+const deleting = ref(null)       // id of the session being deleted
+const deleteError = ref('')
+async function removeSession(s) {
+  const label = `${formatDate(s.date)} ${s.start}–${s.end}`
+  if (!window.confirm(`Delete the session of ${label}? Its attendance and events are removed for good (CSV files in logs/ are kept).`)) return
+  deleting.value = s.id
+  deleteError.value = ''
+  const r = await deleteSession(s.id)
+  if (r.ok) sessions.value = sessions.value.filter((x) => x.id !== s.id)
+  else deleteError.value = r.message
+  deleting.value = null
+}
 </script>
 
 <template>
@@ -138,11 +165,16 @@ const toggleSession = (id) => { sessionId.value = sessionId.value === id ? null 
           <h2>Sessions</h2>
           <span class="muted">{{ shownSessions.length }} found<template v-if="sessionId"> · 1 selected</template></span>
         </header>
+        <p v-if="deleteError" class="error">{{ deleteError }}</p>
         <table>
           <thead>
-            <tr><th>Date</th><th>Course</th><th>Time</th><th>Room</th><th>{{ student ? 'Attended' : 'Present' }}</th><th v-if="student">Duration</th></tr>
+            <tr><th>Date</th><th>Course</th><th>Time</th><th>Room</th><th>{{ student ? 'Attended' : 'Present' }}</th><th v-if="student">Duration</th><th v-if="!offline" aria-label="Delete"></th></tr>
           </thead>
           <tbody>
+            <tr v-if="pendingSaves || refreshing" role="status">
+              <td colspan="7" class="saving"><span class="spinner" aria-hidden="true"></span>
+                {{ pendingSaves ? 'Saving the live session…' : 'Loading the new session…' }}</td>
+            </tr>
             <tr v-for="s in shownSessions" :key="s.id" class="clickable" :class="{ selected: s.id === sessionId }"
               @click="toggleSession(s.id)">
               <td>{{ formatDate(s.date) }}</td>
@@ -154,8 +186,13 @@ const toggleSession = (id) => { sessionId.value = sessionId.value === id ? null 
                 <template v-else>{{ rowFor(s).present }}</template>
               </td>
               <td v-if="student">{{ rowFor(s).minutes != null ? `${rowFor(s).minutes} min` : '—' }}</td>
+              <td v-if="!offline" class="right">
+                <button class="btn" type="button" :disabled="deleting !== null || sessions.length <= 1"
+                  :title="sessions.length <= 1 ? 'The last session cannot be deleted' : 'Delete this session'"
+                  @click.stop="removeSession(s)">{{ deleting === s.id ? 'Deleting…' : 'Delete' }}</button>
+              </td>
             </tr>
-            <tr v-if="!shownSessions.length"><td colspan="6" class="empty">No sessions match these filters.</td></tr>
+            <tr v-if="!shownSessions.length"><td colspan="7" class="empty">No sessions match these filters.</td></tr>
           </tbody>
         </table>
       </section>
@@ -165,3 +202,10 @@ const toggleSession = (id) => { sessionId.value = sessionId.value === id ? null 
     </div>
   </div>
 </template>
+
+<style scoped>
+.saving { color: var(--muted); text-align: center; background: var(--yellow-soft); }
+.spinner { display: inline-block; width: 14px; height: 14px; margin-right: var(--space-2); vertical-align: -2px;
+  border: 2px solid var(--line); border-top-color: var(--green); border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+</style>

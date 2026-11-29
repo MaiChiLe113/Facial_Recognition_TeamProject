@@ -43,7 +43,7 @@ python evaluate.py --data-root /kaggle/input/lcc-fasd --extra-eval own_data/test
     --weights ml/anti_spoofing/anti_spoofing.pt --results results/antispoof
 ```
 
-The app looks for `ml/anti_spoofing/anti_spoofing.pt` (git-ignored; copy it from Drive), or
+The app loads `ml/anti_spoofing/anti_spoofing_v2.pt` (written by `finetune_team.py`), or
 set `HAWKEYE_ANTI_SPOOFING_WEIGHTS=<path>`. The decision threshold is stored inside the file.
 
 ## Method (for the report)

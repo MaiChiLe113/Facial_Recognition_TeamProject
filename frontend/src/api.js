@@ -114,6 +114,17 @@ export async function updateAttendance(sessionId, studentId, changes) {
   }
 }
 
+export async function deleteSession(sessionId) {
+  try {
+    const res = await fetch(`/api/sessions/${sessionId}`, { method: 'DELETE' })
+    if (res.ok) return { ok: true }
+    const body = await res.json().catch(() => null)
+    return { ok: false, message: body?.detail ? String(body.detail) : `The backend answered ${res.status}.` }
+  } catch {
+    return { ok: false, message: 'The backend is not running, so nothing was deleted.' }
+  }
+}
+
 export async function deleteStudent(studentId) {
   const res = await fetch(`/api/students/${encodeURIComponent(studentId)}`, { method: 'DELETE' })
   if (!res.ok) throw new Error((await res.json().catch(() => null))?.detail || `Could not remove ${studentId} (${res.status})`)
@@ -373,7 +384,8 @@ function buildMockDashboard() {
 }
 
 // ---- System info page (backend/app/api/system.py, services/model_log.py) ----
-// { models: [{key, label, file, found, version, note, modified, size, sha256}], history: [...newest first] }
+// { models: [{key, label, file, found, version, note, modified, size, sha256, files?}], history: [...newest first] }
+// files: only on a row made of several model files (hand gesture), one entry per file with the same per-file fields.
 export async function fetchSystemModels() {
   try {
     return { ...(await getJson('/api/system/models')), offline: false }

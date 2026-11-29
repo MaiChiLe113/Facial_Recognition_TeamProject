@@ -57,6 +57,7 @@ GLASSES_WINDOW = 3          # same for glasses (ml/glasses_detection): the scan 
 # None = the checkpoint's value. Set from logs/enrol_frames.jsonl "live_score" (real scan vs photo attack).
 # 0.4 keeps the scan's bar where it was apart from the checkpoint's default (Features demo, cameras).
 LIVENESS_THRESHOLD_WEBCAM = 0.4
+LIVENESS_ENABLED = True     # False skips anti-spoofing in the scan
 SESSION_TTL = 30 * 60
 FRAME_LOG = None            # logs/enrol_frames.jsonl when None: quality / pose / reason of every scored frame
 FAIL_LOG = None             # logs/enrol_failures.jsonl in the repo when None (tests point it elsewhere)
@@ -359,7 +360,7 @@ def _analyse(s, image, final, t):
 
     # Live scan: liveness comes from the preview frames only. Re-checking it on the full-resolution still mixed crop
     # sizes in the window and often flipped it to "not live". A video has no preview, so every sampled frame counts.
-    live_still = final and s["source"] == "live" and s["crops"]
+    live_still = not LIVENESS_ENABLED or (final and s["source"] == "live" and s["crops"])
     if not live_still:
         s["crops"] = (s["crops"] + [crop_face(image, (x, y, bw, bh), "anti_spoofing")])[-LIVENESS_WINDOW:]
     if not live_still and (final or len(s["crops"]) % 3 == 0):   # every 3rd preview frame, every video frame

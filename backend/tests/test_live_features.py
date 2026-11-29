@@ -24,9 +24,9 @@ class Selection(unittest.TestCase):
         live_features.reset()
         self.addCleanup(live_features.reset)
 
-    def test_only_the_locked_features_are_on_by_default(self):
-        self.assertEqual(live_features.enabled(), ["face_recognition", "anti_spoofing"])
-        self.assertEqual(live_features.disabled_stages(), {"emotion", "glasses_detection", "mask_detection", "gesture"})
+    def test_the_basic_features_are_on_by_default(self):
+        self.assertEqual(live_features.enabled(), ["face_recognition", "anti_spoofing", "emotion"])
+        self.assertEqual(live_features.disabled_stages(), {"glasses_detection", "mask_detection", "gesture"})
 
     def test_face_recognition_and_anti_spoofing_cannot_be_turned_off(self):
         live_features.select([])

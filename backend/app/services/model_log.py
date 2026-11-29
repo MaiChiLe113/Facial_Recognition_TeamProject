@@ -33,11 +33,13 @@ ABOUT = {
     "live_face_scan": ("AI enrolment scan", "Nguyen Duc Manh", "MobileNetV3-Small, face-quality score"),
     "glasses_detection": ("Glasses detection", "Do Trinh Thuan Minh", "MobileNetV3-Small, binary classifier"),
     "mask_detection": ("Face mask detection", "Nguyen Hong Minh", "MobileNetV3-Small trained on team photos + synthetic masks (colour rule if the weights are missing)"),
-    "gesture": ("Hand-gesture recognition", "Do Minh Thanh", "MLP on 21 hand landmarks (63 → 256 → 128)"),
+    "gesture": ("Hand-gesture recognition", "Do Minh Thanh", "MediaPipe Hand Landmarker (pre-trained) finds 21 hand points; our MLP (63 → 256 → 128) classifies the gesture"),
     "hand_landmarker": ("Hand-gesture recognition", "Do Minh Thanh", "MediaPipe Hand Landmarker (pre-trained)"),
     "face_detector": ("Face detection (shared)", TEAM, "YuNet (pre-trained)"),
     "person_detector": ("Multi-camera tracking", "Le Mai Chi", "YOLO11n (pre-trained, not fine-tuned)"),
 }
+# Files shown inside another model's row on the System info page (part key -> row key). Each is still logged on its own.
+PART_OF = {"hand_landmarker": "gesture"}
 
 
 def _env_path(env, default):
@@ -107,6 +109,21 @@ def current():
             row.update(modified=_iso(st.st_mtime), size=st.st_size, sha256=_sha256(path, st.st_size, st.st_mtime_ns))
         out.append(row)
     return sorted(out, key=lambda row: row["owner"] != TEAM)      # whole-team rows first, order kept otherwise
+
+
+def page_rows(rows):
+    """current() rows as the System info page shows them: each PART_OF file is folded into its row. A merged row keeps
+    its own file, fingerprint, etc., is "found" only if all its files are, and adds "files" (one current() row each)."""
+    out = []
+    for row in rows:
+        if row["key"] in PART_OF:
+            continue
+        parts = [part for part in rows if PART_OF.get(part["key"]) == row["key"]]
+        if parts:
+            files = [*parts, row]          # parts first: they run before the row's own model
+            row = {**row, "found": all(f["found"] for f in files), "files": files}
+        out.append(row)
+    return out
 
 
 def history():

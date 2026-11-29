@@ -14,6 +14,7 @@ import socket
 
 from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import StreamingResponse
+from sqlalchemy.exc import SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
 
 from ..services import live, live_features, live_log
@@ -107,7 +108,7 @@ async def session_stop(request: Request):
         raise HTTPException(413, f"Too many rows (limit {live_log.MAX_ROWS}).")
     try:
         return await run_in_threadpool(live_log.stop, session_id, save, events, attendance)
-    except OSError as e:   # e.g. the folder is read-only
+    except (OSError, SQLAlchemyError) as e:   # e.g. the folder is read-only, or the database is locked
         raise HTTPException(500, f"Could not write the log: {type(e).__name__}: {e}")
 
 

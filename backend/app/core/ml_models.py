@@ -1,11 +1,11 @@
 """Finds the inference code and weights of the camera features in the repo's ml/ folder.
 
-Convention: ml/<feature>/infer.py is the code and ml/<feature>/<feature>.pt is the weights file.
+Convention: ml/<feature>/infer.py is the code and ml/<feature>/<feature>.pt is the weights file (other names: WEIGHTS_NAME).
 
     FEATURES = face_recognition, anti_spoofing, emotion
 
     infer = load_infer("anti_spoofing")      # the module ml/anti_spoofing/infer.py (imports no torch yet)
-    weights_file("anti_spoofing")            # <repo>/ml/anti_spoofing/anti_spoofing.pt
+    weights_file("anti_spoofing")            # <repo>/ml/anti_spoofing/anti_spoofing_v2.pt
     weights_status("anti_spoofing")          # {"feature", "weights", "found", "expected_file"}
     crop_face(image, box, "anti_spoofing")   # the face cut out the way that model expects (MARGIN)
 
@@ -20,6 +20,7 @@ from ..config import REPO_DIR
 ML_DIR = REPO_DIR / "ml"
 FEATURES = ("face_recognition", "anti_spoofing", "emotion")
 DEMO_FEATURES = (*FEATURES, "glasses_detection", "mask_detection", "gesture")
+WEIGHTS_NAME = {"anti_spoofing": "anti_spoofing_v2.pt"}   # weights not named <feature>.pt
 NO_WEIGHTS = ()   # features that run without a .pt file (none now: mask_detection has weights and a colour-rule fallback)
 
 # Margin around a detected face box, per model, as a fraction of the box size on each side.
@@ -53,7 +54,7 @@ def weights_file(feature):
     """Where the app looks for the weights: ml/<feature>/<feature>.pt (or HAWKEYE_<FEATURE>_WEIGHTS)."""
     _check(feature)
     override = os.getenv(f"HAWKEYE_{feature.upper()}_WEIGHTS")
-    return Path(override).expanduser() if override else ML_DIR / feature / f"{feature}.pt"
+    return Path(override).expanduser() if override else ML_DIR / feature / WEIGHTS_NAME.get(feature, f"{feature}.pt")
 
 
 def weights_status(feature):
@@ -61,7 +62,7 @@ def weights_status(feature):
         return {"feature": feature, "weights": None, "found": True, "expected_file": None}
     path = weights_file(feature)
     return {"feature": feature, "weights": str(path), "found": path.is_file(),
-            "expected_file": f"ml/{feature}/{feature}.pt"}
+            "expected_file": f"ml/{feature}/{WEIGHTS_NAME.get(feature, feature + '.pt')}"}
 
 
 def load_infer(feature):

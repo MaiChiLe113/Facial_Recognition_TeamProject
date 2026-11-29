@@ -62,3 +62,7 @@ ml/presence_verrification
 
 # Agent notes: kept on each machine only, not in the repo
 .agents/
+*.aux
+*.log
+*.out
+*.synctex.gz

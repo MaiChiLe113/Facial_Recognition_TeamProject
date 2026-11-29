@@ -16,9 +16,11 @@ const FEATURES = [
   { key: 'anti_spoofing', label: 'Anti-spoofing', hint: 'Real face or a printed photo / phone screen?' },
   { key: 'emotion', label: 'Emotion', hint: 'Facial expression of each face.' },
   { key: 'glasses_detection', label: 'Glasses detection', hint: 'Check for glasses on each detected face.' },
-  { key: 'mask_detection', label: 'Face mask', hint: 'Is each face wearing a face mask? (colour rule, no trained model yet)' },
+  { key: 'mask_detection', label: 'Face mask', hint: 'Is each face wearing a face mask? (MobileNetV3-Small, trained on team photos + synthetic masks)' },
   { key: 'gesture', label: 'Gesture', hint: 'Hand gesture of each hand (👍 ✌️ ✋ ✊ ☝️ 👌 …).' },
 ]
+// The three basic features of the brief are always on; only the others can be unticked.
+const BASIC = ['face_recognition', 'anti_spoofing', 'emotion']
 const ICONS = { angry: '😠', disgust: '🤢', fear: '😨', happy: '😄', sad: '😢', surprise: '😮', neutral: '😐' }
 // Hand skeleton: pairs of MediaPipe hand points joined by a line (0 = wrist; thumb 1-4, index 5-8, middle 9-12, ring 13-16, little 17-20).
 const HAND_BONES = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12],
@@ -194,6 +196,7 @@ async function tick() {
 }
 
 function toggle(key) {
+  if (BASIC.includes(key)) return
   selected.value[key] = !selected.value[key]
   clearUnselected()
 }
@@ -201,7 +204,7 @@ function toggle(key) {
 const allSelected = computed(() => chosen.value.length === FEATURES.length)
 function toggleAll() {
   const on = !allSelected.value
-  selected.value = Object.fromEntries(FEATURES.map((f) => [f.key, on]))
+  selected.value = Object.fromEntries(FEATURES.map((f) => [f.key, on || BASIC.includes(f.key)]))
   clearUnselected()
 }
 
@@ -317,11 +320,11 @@ function lines(f) {
           <header class="card-head"><h2>Features</h2>
             <span class="fd-head-actions">
               <span class="muted small">{{ chosen.length }} selected</span>
-              <button class="btn" type="button" @click="toggleAll">{{ allSelected ? 'Deselect all' : 'Select all' }}</button>
+              <button class="btn" type="button" @click="toggleAll">{{ allSelected ? 'Deselect extras' : 'Select all' }}</button>
             </span>
           </header>
           <label v-for="f in FEATURES" :key="f.key" class="fd-option">
-            <input type="checkbox" :checked="selected[f.key]" @change="toggle(f.key)" />
+            <input type="checkbox" :checked="selected[f.key]" :disabled="BASIC.includes(f.key)" @change="toggle(f.key)" />
             <span class="grow">
               <strong>{{ f.label }}</strong>
               <small class="muted">{{ f.hint }}</small>

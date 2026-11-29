@@ -35,7 +35,9 @@ onMounted(load)
             <td><strong>{{ m.feature }}</strong></td>
             <td>{{ m.owner }}</td>
             <td>{{ m.model }}</td>
-            <td class="mono">{{ m.file }}<span v-if="!m.found" class="yesno no">Missing</span></td>
+            <td class="mono">
+              <div v-for="f in m.files ?? [m]" :key="f.key">{{ f.file }}<span v-if="!f.found" class="yesno no">Missing</span></div>
+            </td>
           </tr>
           <tr v-if="data && !data.models.length"><td colspan="4" class="empty">No model information.</td></tr>
         </tbody>

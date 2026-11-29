@@ -24,7 +24,7 @@ Do the normal setup from the root [README](../README.md) ("Run it"), then check:
 | --- | --- |
 | Backend packages, including torch, OpenCV < 5 and ultralytics | `backend/.venv/bin/pip install -r requirements.txt` (Windows: `backend\.venv\Scripts\pip ...`) |
 | Frontend packages | `cd frontend && npm install` (adds `@vitejs/plugin-basic-ssl`) |
-| Model weights | `ml/face_recognition/face_recognition.pt`, `ml/anti_spoofing/anti_spoofing.pt`, `ml/emotion/emotion.pt`. `GET /api/features-demo/status` shows `"found": true` for each |
+| Model weights | `ml/face_recognition/face_recognition.pt`, `ml/anti_spoofing/anti_spoofing_v2.pt`, `ml/emotion/emotion.pt`. `GET /api/features-demo/status` shows `"found": true` for each |
 | Registered students | `HAWKEYE_DRIVE_ROOT` / `HAWKEYE_VIDEO_ROOT` in `backend/.env` point at the synced Drive, and the photo folders are **available offline**. The Features demo page lists the registered people |
 | Laptop power | Plugged in, sleep off for the demo |
 

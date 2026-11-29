@@ -15,7 +15,7 @@ class Convention(unittest.TestCase):
     def test_weights_are_found_as_feature_dot_pt_inside_ml_feature(self):
         for feature in ml_models.FEATURES:
             path = ml_models.weights_file(feature)
-            self.assertEqual(path, ml_models.ML_DIR / feature / f"{feature}.pt")
+            self.assertEqual(path, ml_models.ML_DIR / feature / ml_models.WEIGHTS_NAME.get(feature, f"{feature}.pt"))
 
     def test_env_override(self):
         with patch.dict(os.environ, {"HAWKEYE_EMOTION_WEIGHTS": "somewhere/else.pt"}):

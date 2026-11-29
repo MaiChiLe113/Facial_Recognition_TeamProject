@@ -14,6 +14,7 @@ import {
   demoTakes, fetchDashboard, fetchDemoConfig, fetchLive, fetchTracks, fetchTrails, liveStreamUrl, removeLiveCamera,
   startLiveLog, stopLiveLog, liveFeatures,
 } from '../api.js'
+import { trackSave } from '../sessionSave.js'
 import CameraCard from '../components/CameraCard.vue'
 import ClassRoster from '../components/ClassRoster.vue'
 import EventLog from '../components/EventLog.vue'
@@ -109,7 +110,7 @@ function logEvent(source, event, now = Date.now(), key = null) {
 
 // ---------------- session log (CSV) ----------------
 // "Save log" is on by default. At Stop (also when leaving the page or switching to Recorded) the session is written to
-// logs/live_session_<start>_{faces,events,attendance}.csv. Untick it to keep nothing.
+// logs/live_session_<start>_{faces,events,attendance}.csv and stored in the database (History). Untick it to keep nothing.
 const saveLog = ref(true)
 const logNote = ref(null)       // { ok, text } about the last session's log
 let logStart = null             // Promise of the backend's session id
@@ -136,7 +137,7 @@ async function finishLog() {
   if (!body.save) logNote.value = { ok: true, text: 'Log not saved (the "Save log" box was off).' }
   else if (!r.ok) logNote.value = { ok: false, text: `Log not saved. ${r.error}` }
   else if (!r.saved) logNote.value = { ok: false, text: 'Log not saved: the backend no longer had this session.' }
-  else logNote.value = { ok: true, text: `Saved ${r.files.join(', ')} (${r.face_rows} face rows).` }
+  else logNote.value = { ok: true, text: `Saved to History and ${r.files.join(', ')} (${r.face_rows} face rows).` }
 }
 // Closing or reloading the tab during a session: sendBeacon still reaches the backend.
 function flushOnHide() {
@@ -163,7 +164,9 @@ function startSession() {
 function stopSession() {
   started.value = false
   logEvent('Hawkeye', 'Session stopped')
-  finishLog()
+  const saving = saveLog.value && logStart !== null
+  const done = finishLog()
+  if (saving) trackSave(done)                  // History shows a loading row meanwhile
 }
 
 function record(r) {
@@ -222,7 +225,7 @@ async function removeCam(camId) {
 }
 const streamOf = (camId) => (liveOf(camId)?.connected ? `${liveStreamUrl(camId)}?e=${epoch.value}` : undefined)
 const connected = computed(() => live.value?.cameras.filter((c) => c.connected).length ?? 0)
-// Every camera runs face recognition, liveness and emotion (always on); only the doorway checks people in.
+// The doorway runs face recognition and liveness (locked) and emotion (on by default); only it checks people in.
 const facesOf = (camId) => liveOf(camId)?.faces ?? []
 const peopleOf = (camId) => liveOf(camId)?.people ?? []
 const handsOf = (camId) => liveOf(camId)?.hands ?? []
@@ -352,7 +355,7 @@ const capitalise = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s)
         </template>
         <template v-else>
           <span class="muted">{{ connected }} of {{ live?.cameras.length ?? 3 }} cameras sending<template v-if="started"> · since {{ hms(startedAt) }}</template></span>
-          <label class="muted save-log"><input type="checkbox" v-model="saveLog" /> Save log (CSV)</label>
+          <label class="muted save-log"><input type="checkbox" v-model="saveLog" /> Save log (CSV + History)</label>
           <button class="btn primary" @click="started ? stopSession() : startSession()">{{ started ? '■ Stop' : '▶ Start' }}</button>
         </template>
       </div>

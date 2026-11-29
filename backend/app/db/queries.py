@@ -148,6 +148,60 @@ def update_attendance(session_id, student_id, changes, path=None):
     return _attendance_row(row)
 
 
+def save_live_session(started, ended, attendance, events, path=None):
+    """Store one live session (Home page, Stop with the save box ticked) so History shows it. The course and room are
+    those of the newest session. attendance / events are the page's roster rows and event log (times "HH:MM:SS");
+    rows of unknown students are skipped. attended stays NULL (the History rule applies). Returns the session id."""
+    from .seed import event_type
+    day = f"{started:%Y-%m-%d}"
+
+    def at(t):
+        return f"{day}T{t}" if isinstance(t, str) and t else None
+
+    with connect(path) as conn:
+        last = conn.execute(text("SELECT course_key, room FROM sessions ORDER BY start_at DESC, id DESC")).first()
+        course, room = last or (conn.execute(text("SELECT key_id FROM courses ORDER BY key_id")).scalar(), None)
+        sid = conn.execute(text(
+            "INSERT INTO sessions (course_key, room, start_at, end_at) VALUES (:c, :r, :a, :b) RETURNING id"),
+            {"c": course, "r": room, "a": f"{started:%Y-%m-%dT%H:%M}", "b": f"{ended:%Y-%m-%dT%H:%M}"}).scalar()
+        names = dict(conn.execute(text("SELECT student_id_vn, name FROM students")).all())
+        cameras = {c for (c,) in conn.execute(text("SELECT cam_id FROM cameras"))}
+        for a in attendance:
+            st = a.get("student_id")
+            if not isinstance(st, str) or st not in names:
+                continue
+            m = a.get("minutes")
+            conn.execute(text(
+                "INSERT OR REPLACE INTO attendance (session_id, student_id_vn, check_in_at, entry_at, exit_at, minutes,"
+                " status) VALUES (:s, :st, :ci, :en, :ex, :m, :status)"),
+                {"s": sid, "st": st, "ci": at(a.get("check_in")), "en": at(a.get("entry")), "ex": at(a.get("exit")),
+                 "m": round(m) if isinstance(m, (int, float)) else None,
+                 "status": a.get("status") if str(a.get("status")) in STATUSES else "not_seen"})
+        for e in events:
+            message, source = str(e.get("event") or ""), str(e.get("source"))
+            if source not in cameras or not message:      # the page's own "Session started / stopped" lines
+                continue
+            conn.execute(text(
+                "INSERT INTO events (session_id, at, cam_id, student_id_vn, type, message)"
+                " VALUES (:s, :at, :cam, :st, :t, :msg)"),
+                {"s": sid, "at": at(e.get("time")) or day, "cam": source,
+                 "st": next((k for k, n in names.items() if n in message), None),
+                 "t": event_type(message), "msg": message})
+    return sid
+
+
+def delete_session(session_id, path=None):
+    """Delete one session with its attendance rows, intervals and events (ON DELETE CASCADE). Returns False when the
+    id is unknown. The last session is refused with PermissionError: Home takes its course and room from the newest."""
+    with connect(path) as conn:
+        if not conn.execute(text("SELECT 1 FROM sessions WHERE id = :s"), {"s": session_id}).first():
+            return False
+        if conn.execute(text("SELECT COUNT(*) FROM sessions")).scalar() <= 1:
+            raise PermissionError("The last session cannot be deleted: the Home page needs one.")
+        conn.execute(text("DELETE FROM sessions WHERE id = :s"), {"s": session_id})
+    return True
+
+
 def build_dashboard(path=None):
     """Home page: the newest session from the database. The attendance-camera status and the map
     positions are live pipeline state, not records, so they still come from data/mock/session.json."""
