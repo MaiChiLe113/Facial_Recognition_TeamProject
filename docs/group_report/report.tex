@@ -1,0 +1,501 @@
+% Group report: Project Hawkeye (COS30082, Group 5)
+% IEEE conference layout (two columns, Times, 10 pt), same as the individual reports. Build: latexmk -pdf report.tex
+\documentclass[10pt,twocolumn,letterpaper]{article}
+\usepackage[top=0.75in,bottom=1in,left=0.625in,right=0.625in,columnsep=0.25in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{amsmath}
+\usepackage[font=footnotesize,labelfont=rm,labelsep=period]{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage[hidelinks]{hyperref}
+\usepackage{titlesec}
+
+\renewcommand{\thesection}{\Roman{section}}
+\renewcommand{\thesubsection}{\Alph{subsection}}
+\titleformat{\section}{\centering\normalfont\scshape}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalfont\itshape}{\thesubsection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{1.6ex plus .4ex}{0.8ex}
+\titlespacing*{\subsection}{0pt}{1.2ex plus .3ex}{0.5ex}
+\renewcommand{\tablename}{TABLE}
+\renewcommand{\thetable}{\Roman{table}}
+\captionsetup[table]{labelsep=newline,justification=centering,font={footnotesize,sc}}
+\captionsetup[figure]{name=Fig.,labelsep=period,justification=justified,singlelinecheck=true,font=footnotesize}
+\captionsetup[sub]{font=footnotesize,labelformat=parens,textfont=normalfont}
+\setlist{nosep,leftmargin=*}
+\graphicspath{{figures/}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\renewcommand{\arraystretch}{1.08}
+% let floats sit near their text instead of drifting to the end
+\renewcommand{\topfraction}{0.9}\renewcommand{\dbltopfraction}{0.9}\renewcommand{\bottomfraction}{0.6}
+\renewcommand{\textfraction}{0.07}\renewcommand{\floatpagefraction}{0.75}\renewcommand{\dblfloatpagefraction}{0.75}
+\setcounter{topnumber}{3}\setcounter{dbltopnumber}{2}\setcounter{totalnumber}{5}
+
+\begin{document}
+
+\twocolumn[{%
+\begin{center}
+{\LARGE Project Hawkeye: Automated Class Identification \& Attendance System}\\[4pt]
+{\large Facial Recognition with Emotion and Liveness --- Group 5}\\[6pt]
+{\small COS30082 Applied Machine Learning \quad$\cdot$\quad Lecturer: Dr. Le Phan Gia Bao}\\[1pt]
+{\small Session: Wednesday 8:00--12:00 \quad$\cdot$\quad Due date: 29 November 2026}\\[10pt]
+{\small
+\begin{tabular}{ccc}
+Le Mai Chi & Nguyen Duc Manh & Nguyen Hong Minh\\
+\textit{Student ID: 105555880} & \textit{Student ID: 105547489} & \textit{Student ID: 105554913}\\
+\textit{Swinburne University of Technology} & \textit{Swinburne University of Technology} & \textit{Swinburne University of Technology}\\
+\end{tabular}\\[5pt]
+\begin{tabular}{cc}
+Do Trinh Thuan Minh & Do Minh Thanh\\
+\textit{Student ID: 105555547} & \textit{Student ID: 105550306}\\
+\textit{Swinburne University of Technology} & \textit{Swinburne University of Technology}\\
+\end{tabular}}\\[10pt]
+\end{center}
+}]
+
+\noindent\textit{Abstract}---Manual roll calls record only that a student arrived, and many face systems can be deceived by a printed photograph. Hawkeye is a classroom attendance system built around three models trained by the team, a ResNet-18 face embedding trained with classification and with triplet loss, a partially fine-tuned MobileNetV2 that rejects non-live faces, and a fine-tuned ResNet-18 that recognises seven emotions. All three run on the doorway face inside a web application, while a corridor camera and a classroom camera track every person so that the application reports entry, exit and time in class. The triplet embedding reaches a holdout AUC of 0.954 against 0.809 for the classification embedding, the liveness model reaches an evaluation AUC of 0.978 on LCC-FASD, and the combined emotion model reaches 70.7\,\% accuracy on FER2013 and 66.1\,\% on AffectNet. Names confirmed at the door are carried to the other cameras and kept on the right people after their tracks break, which yields correct attendance for all four students of the demonstration recording. Real camera faces nevertheless require a stricter verification threshold than the one selected on the Kaggle pairs.
+
+\section{Introduction}
+Hawkeye combines three models trained by the team. \textbf{Face verification} uses a ResNet-18 embedding trained with classification and with triplet loss and compared with cosine and Euclidean scoring, \textbf{anti-spoofing} uses a partially fine-tuned MobileNetV2 that rejects non-live faces, and \textbf{emotion detection} uses a fine-tuned ResNet-18 for seven emotions. All three run on the doorway face inside a web application, while two further cameras track each person, so that the application can show entry, exit and time in class during a session. Automated attendance with face recognition has been demonstrated with classical descriptors such as LBPH across several cameras \cite{habumugisha}, while modern verification relies on deep embeddings learned with metric or margin-based losses \cite{facenet,arcface,cosface} and benchmarked on unconstrained faces \cite{lfw}. Liveness checking is needed because both printed photographs and screen replays defeat a recogniser that sees only appearance \cite{chingovska,liu_aux}, and multi-camera people tracking usually combines frame-by-frame detection with motion-based association \cite{sort,bytetrack} and appearance re-identification \cite{deepsort,osnet}. Hawkeye combines these strands in a single classroom system and evaluates each model separately as well as end to end. The project resources are available at the following locations.
+{\raggedright
+\begin{itemize}[leftmargin=1.2em,topsep=2pt]
+\item \textbf{Code}: \href{https://github.com/MaiChiLe113/Facial_Recognition_TeamProject}{GitHub repository MaiChiLe113/\allowbreak Facial\_Recognition\_TeamProject}
+\item \textbf{Enrolment database}: \href{https://drive.google.com/drive/folders/1_wsX1tZabJ3nCixc3GCHNFgWkVkDDG-8}{Google Drive folder}
+\item \textbf{Demonstration video}: \href{https://drive.google.com/drive/folders/1YhkNGp-SEAHVl7DsdW6UPFH6DwZw2PcV}{Google Drive folder}
+\end{itemize}\par}
+
+\section{System Overview}
+Each camera has a role, and each role runs an ordered list of stages defined in a JSON configuration (Fig.~\ref{fig:system}). The doorway camera runs the face stages, while the corridor and classroom cameras run the people stages. Stage results become events on an event bus, namely \texttt{seen}, \texttt{check\_in} and \texttt{spoof}, from which the web application derives check-in, entry, exit and time in class; when a live session is stopped, the face results, the events and the attendance table are written to CSV files rather than to the database. The door hand-off joins the two halves of the system by attaching the name confirmed at the doorway to the corridor and classroom tracks of the same person.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.62\textwidth]{fig_system.png}
+\caption{Hawkeye system framework. Cameras stream to a FastAPI backend, each camera role runs its own ordered list of stages, results become events, and the web application reads live results and video; a live session is saved as CSV files.}
+\label{fig:system}
+\end{figure*}
+
+On the doorway camera (Fig.~\ref{fig:doorway}), YuNet \cite{yunet} finds each face and its five landmarks. Every face is first passed to the liveness model, whose score is averaged over the last ten crops of that face, and only a face judged live is recognised: its embedding is compared with the gallery of registered students, and an unmatched face is reported as unknown with a prompt to register. A face judged to be a spoof receives neither a name nor an emotion. The emotion model runs on its own crop of a live face, and the identity, liveness and emotion are displayed together. Glasses, mask and hand-gesture detection can be switched on for the doorway camera from the Home page.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{fig_doorway_flow.png}
+\caption{Per-frame flow on the doorway camera. A face is named only after it passes the liveness check, and an unknown face prompts registration.}
+\label{fig:doorway}
+\end{figure*}
+
+\section{Methodology}
+\subsection{Data}
+Table~\ref{tab:data} lists the data sources. Every split used for model selection or testing is disjoint from the training data by identity or by person, except where stated.
+
+\begin{table}[t]
+\caption{Data sources}
+\label{tab:data}
+\centering\footnotesize
+\begin{tabularx}{\columnwidth}{@{}p{2.15cm} p{1.75cm} Y@{}}
+\toprule
+\textbf{Data} & \textbf{Used for} & \textbf{Size and split}\\
+\midrule
+Kaggle classification\_data \cite{kaggle} & Both face embeddings & 4,000 identities; 372,057 training images after the audit, 8,000 validation (2 per identity), 7,998 test; 64$\times$64 aligned RGB crops\\
+Kaggle verification\_data and pair list & ROC/AUC, threshold, model choice & 8,805 pairs; 3,137 calibration and 3,314 holdout after the overlap audit\\
+LCC-FASD \cite{lccfasd} & Anti-spoofing & Train/development 2,948; evaluation 7,580 (314 live, 7,266 spoof); about 1 live to 9 spoof\\
+FER2013 \cite{fer} & Emotion & 28,709 train, 3,589 public test, 3,589 private test; 48$\times$48 greyscale, 7 classes\\
+AffectNet subset \cite{affectnet} & Emotion & Faces found by YuNet: 18,825 train, 2,091 validation, 5,230 test; contempt dropped\\
+Team recordings & Tracking, naming, end-to-end tests & 8 takes $\times$ 3 cameras at 30\,fps; hand-labelled ground truth for takes 1 and 3\\
+Team enrolment photos & Registering members & 5 members, 16--35 usable photos each (114 photos with a face)\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Face verification}
+Both verification models use a ResNet-18 \cite{resnet} whose final fully connected layer is removed, producing a 512-dimensional feature that is L2-normalised to form the embedding. The 64$\times$64 Kaggle crops are resized to 128$\times$128 with ImageNet normalisation, after a pilot comparing 96$\times$96 and 128$\times$128 inputs over six epochs selected the larger size on validation accuracy.
+
+The classification model places a linear identity head over the 4,000 training identities on top of the embedding and is trained with cross-entropy. Training starts from an earlier 64$\times$64 baseline classifier, which reached 62.3\,\% validation accuracy against 99.99\,\% training accuracy, a clear case of overfitting, and the fine-tuning recipe was therefore regularised with label smoothing \cite{labelsmooth}, dropout before the head, AdamW weight decay \cite{adamw}, random erasing \cite{erasing} and occasional MixUp \cite{mixup} (Table~\ref{tab:verif_train}). After training, the head is discarded and the embedding before it is used for verification.
+
+The metric-learning model starts from the classification checkpoint and is trained with the triplet loss alone, $L=\operatorname{mean}\left(\max\left(d(a,p)-d(a,n)+0.2,\,0\right)\right)$ \cite{facenet}. Each batch holds 64 identities with four images each, so that every anchor has positives and negatives inside the batch. Two online mining strategies received the same two-epoch pilot, semi-hard mining, in which the nearest negative is farther than the positive, and batch-hard mining, which uses the hardest positive and negative \cite{hermans}. Selection by leave-one-out Recall@1 on the 8,000 validation images favoured semi-hard mining narrowly (23.40\,\% against 23.20\,\%), which was then trained for 20 epochs, and epoch 19 was retained.
+
+\begin{table}[t]
+\caption{Training configuration of the two face-embedding models}
+\label{tab:verif_train}
+\centering\footnotesize
+\begin{tabularx}{\columnwidth}{@{}p{1.45cm} Y Y@{}}
+\toprule
+ & \textbf{(A) Classification} & \textbf{(B) Metric learning}\\
+\midrule
+Initialisation & 64$\times$64 baseline classifier & Selected classification checkpoint\\
+Objective & Softmax over 4,000 identities; cross-entropy with label smoothing 0.1 & Triplet loss, margin 0.2, on L2-normalised embeddings; semi-hard mining\\
+Batch & 256 images & 64 identities $\times$ 4 images (256)\\
+Optimiser & AdamW; learning rate $10^{-4}$ backbone, $3\times10^{-4}$ head; weight decay 0.01 & AdamW; learning rate $3\times10^{-5}$, cosine decay; weight decay $10^{-4}$; gradient clipping\\
+Regularisation & Dropout 0.25; affine and photometric augmentation; random erasing; occasional MixUp & Flip, affine and photometric augmentation; random erasing ($p=0.05$); no MixUp\\
+Selection & Validation top-1: epoch 18 (72.2\,\% validation, 72.4\,\% test) & Validation Recall@1: epoch 19 of 20 (26.1\,\%; warm start 20.3\,\%)\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Both cosine similarity and Euclidean distance were evaluated. For unit-length embeddings $\|a-b\|^2 = 2-2\cos(a,b)$, so the two metrics rank every pair identically and produce the same ROC curve and AUC, which Table~\ref{tab:verif} confirms. Cosine similarity was retained because it is the native score of a normalised embedding and is bounded in $[-1,1]$, which makes thresholds easier to interpret.
+
+The evaluation protocol is summarised in Fig.~\ref{fig:protocol}. An audit of the verification pair list found 53 images whose pixels also appear in the classification data, and the 79 pairs that use them were excluded. The remaining pairs were grouped by shared images and positive links and split evenly into a calibration set of 3,137 pairs and a holdout set of 3,314 pairs, dropping negatives that would cross the split. On calibration only, each model's threshold maximises the true-match rate (TAR) subject to a false-match rate (FAR) of at most 1\,\%, and the model with the higher calibration TAR is selected; the holdout is scored once, after these choices. ROC/AUC on all 8,805 pairs is also reported, as the brief requires, but it overlaps the calibration data and is descriptive only.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{fig_verification_protocol.png}
+\caption{Training and evaluation protocol for face verification. Thresholds and the model choice are frozen on the calibration split before the holdout is scored.}
+\label{fig:protocol}
+\end{figure*}
+
+At run time a face is compared with every enrolment embedding of each registered student, the student's score is the best match, and the face is named when the best score reaches the threshold stored in the checkpoint (cosine $\ge 0.525$, Table~\ref{tab:verif}); otherwise it is unknown. Embeddings are cached and rebuilt when the model file changes. On the Features demo page the match scores of a single live face are averaged over its last three frames. A camera fine-tuned variant, trained for three epochs with semi-hard triplet loss, camera-degradation augmentation and a learning rate of $1.5\times10^{-5}$, matching against one mean embedding per student with a threshold of 0.692 and a required lead above 0.025, is kept for comparison (Section~\ref{sec:res_verif}).
+
+\subsection{Anti-spoofing}
+The liveness model is a binary classifier of live versus spoof on the face crop. It uses MobileNetV2 \cite{mobilenetv2} initialised with ImageNet weights \cite{imagenet} and partially fine-tuned, with inverted-residual blocks 0--13 frozen and blocks 14--18 plus a new Dropout and Linear(1280, 1) head trained, which keeps the low-level ImageNet filters while adapting the high-level features to print and screen artefacts. Because LCC-FASD \cite{lccfasd} contains about nine spoof images for every live one, a weighted sampler draws both classes equally often under a binary cross-entropy loss on the logit. Optimisation uses AdamW with a learning rate of $3\times10^{-4}$ and a cosine schedule for ten epochs on a Colab T4 GPU (about 167\,s per epoch), keeping the epoch with the best development AUC. Augmentation is limited to horizontal flips, rotations of up to 8$^\circ$ and mild brightness and contrast changes, since blur and noise would hide the printing texture and moir\'e patterns that distinguish spoofs.
+
+The threshold is set at the equal error rate on the development split (0.0239) and applied unchanged to the evaluation split. At run time the score of each face is averaged over its last ten crops, and the face is live if the mean reaches the threshold; every face in the frame is checked, so a phone held next to a real person is detected as well. Results are reported with AUC and the ISO/IEC 30107-3 metrics \cite{iso30107}, APCER for spoofs accepted as live, BPCER for live faces rejected and ACER as their mean. The weights used by the application add a fine-tuning stage on team photographs and phone-screen spoofs with AdamW at a learning rate of $10^{-4}$, keeping the same threshold.
+
+\subsection{Emotion detection}
+Three seven-class models were trained in one notebook, a small CNN from scratch as a baseline, a ResNet-18 fine-tuned on FER2013 \cite{fer}, and the same ResNet-18 fine-tuned on FER2013 together with an AffectNet subset \cite{affectnet} (Table~\ref{tab:emo_train}). AffectNet was added after the FER2013-only model performed poorly on real webcam faces, particularly with glasses. Its contempt class was dropped and the remaining labels were mapped to the FER2013 order, and each AffectNet face was cut with YuNet as a square as tall as the face box and converted to 48$\times$48 greyscale, so that training crops match the crops produced by the application. At run time the face-box crop is classified in about 11--18\,ms on a laptop CPU, and class probabilities are averaged over the last second to prevent the label from flickering between frames.
+
+\begin{table}[t]
+\caption{Emotion model training}
+\label{tab:emo_train}
+\centering\footnotesize
+\begin{tabularx}{\columnwidth}{@{}p{1.5cm} Y Y@{}}
+\toprule
+ & \textbf{Small CNN} & \textbf{ResNet-18}\\
+\midrule
+Initialisation & Random (from scratch) & ImageNet; conv1, bn1 and layer1 frozen, the rest fine-tuned\\
+Input & 48$\times$48 greyscale, scaled to 0--1 & Same, upsampled to 96$\times$96 and copied to 3 channels inside the model\\
+Epochs, learning rate & 40, $10^{-3}$ & 20, $3\times10^{-4}$\\
+Shared settings & \multicolumn{2}{p{5.2cm}}{Adam, cosine decay, batch 128, cross-entropy; GPU augmentation (flip, $\pm10^\circ$ rotation, $\pm10$\,\% shift, 0.9--1.1 zoom); epoch with the best validation accuracy kept. All three models were trained on an RTX 4060 Laptop GPU in 28 minutes in total.}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Tracking and multi-camera naming}
+\label{sec:tracking}
+People are detected with YOLO11n \cite{yolo11}, using the COCO-pretrained person class without fine-tuning at a confidence of 0.4 (Fig.~\ref{fig:tracking}); the detector is not one of the three models that the brief requires the team to train. Tracks for the recorded takes come from BoT-SORT \cite{botsort} with appearance re-identification and a 3\,s (90-frame) track buffer, whereas the live tracker uses ByteTrack \cite{bytetrack}, which predicts each track with a Kalman filter \cite{kalman}, with the same buffer because the live detector does not expose appearance features. The corridor camera of the demonstration take is processed at the full 1280-pixel input width, since students seen through the corridor window are only about 30 pixels tall and largely vanish at the default 640 pixels; this raised their recall from 0.29 to 0.81 on 73 annotated frames. A static filter removes tracks that never move or change size, a fixed ignore region removes a poster of a man on the classroom wall that the higher resolution detects, and every box is smoothed over a centred 0.5\,s window.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\scriptsize, node distance=2.6mm,
+  box/.style={draw, rounded corners=1.5pt, align=center, inner sep=2pt, minimum height=4.5mm, text width=33mm},
+  ->, >={Stealth[length=1.5mm]}]
+\node[box] (det) {YOLO11n person boxes, conf $\ge$ 0.4\\(CAM 1 of the demo take at 1280\,px)};
+\node[box, below=of det] (trk) {BoT-SORT + ReID, 3\,s buffer\\(live: ByteTrack)};
+\node[box, below=of trk] (flt) {Static filter, ignore region,\\0.5\,s box smoothing};
+\node[box, below=of flt] (map) {Feet $\to$ floor map\\(homography from ArUco survey)};
+\node[box, below=of map] (door) {Door hand-off at check-in;\\crowded door: colour + time};
+\node[box, below=of door] (occ) {Room occupancy: names kept\\after a track breaks};
+\node[box, right=4mm of door, text width=17mm, fill=orange!8] (att) {Doorway\\check-in (name, $t$)};
+\draw (det)--(trk); \draw (trk)--(flt); \draw (flt)--(map); \draw (map)--(door); \draw (door)--(occ); \draw (att)--(door);
+\end{tikzpicture}
+\caption{Person tracking on the corridor and classroom cameras and the steps that name their tracks.}
+\label{fig:tracking}
+\end{figure}
+
+Seven printed ArUco markers \cite{aruco} were placed on the floor at positions solved by least-squares trilateration from tape distances (Fig.~\ref{fig:calib}). A pinhole camera model with focal length, yaw, pitch, roll, height and a small offset was fitted to the marker pixels of each camera and converted to a homography that maps a person's feet onto the room map. The leave-one-out error is 2--9\,cm for the corridor camera and 20--60\,cm for the classroom camera, whose markers all lie near the door.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_calibration.png}
+\caption{Floor calibration: (a) a printed ArUco marker, (b) the classroom view with floor markers, (c) marker placement for calibration.}
+\label{fig:calib}
+\end{figure}
+
+The doorway camera sees faces but not feet. When it confirms a check-in, the corridor or classroom track whose feet are in the door zone at that moment receives the name from that time onwards, and in live mode no name is given if more than one person stands in the zone. For recorded takes the offline linker additionally scores crowded doorways by torso colour and time at the door, naming a track only when the best match is clearly separated from every alternative. A named track can still break when a person is occluded or sits down, so a room-occupancy step exploits the fact that the classroom is entered only through its door: a new track that appears inside the room is assigned to the person last seen at the same place, or to the only checked-in person whom that camera cannot currently see, and remains unknown whenever several people, including unregistered ones, could explain it. The roster accordingly treats a student as having left only when their last classroom track ends in the door zone.
+
+\subsection{Application and user interface}
+The FastAPI backend loads every stage and extension through a registry, and a stage that fails to import or raises 20 errors while running is marked as failed and skipped, so that one broken model cannot stop the others. Rosters and sessions are stored in SQLite. Phones or laptops act as cameras, with the Camera page sending JPEG frames over a WebSocket and the backend returning an MJPEG stream with the boxes drawn on, together with JSON results for each face.
+
+The web application is written in Vue~3 with Vite (Fig.~\ref{fig:app}). The Home page shows the three cameras either live, with a CSV session log enabled by default, or from the recorded demonstration take. Boxes are labelled with the person's name or as unknown, the doorway tile lists the identity or a prompt to register, liveness, emotion, glasses and mask results for each face, and the class roster updates from the cameras, while live mode also draws the room map. The Add person page registers a new student from a guided face scan or uploaded photographs, the Features demo page runs the face models on a webcam with adjustable thresholds and a session log, the History page edits past attendance, and the System info page lists, for each model the application loads, its feature, author, architecture and file location (Fig.~\ref{fig:sysinfo}).
+
+\begin{figure*}[t]
+\centering
+\begin{subfigure}{0.9\textwidth}\centering
+\includegraphics[width=\linewidth]{app_home_cameras.png}
+\caption{Home page, recorded demonstration take at 0:48: names on all three cameras.}
+\end{subfigure}\\[4pt]
+\begin{subfigure}[b]{0.5\textwidth}\centering
+\includegraphics[width=\linewidth]{app_home_roster.png}
+\caption{Class roster derived from the cameras: all four students who entered are in class.}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.46\textwidth}\centering
+\includegraphics[width=\linewidth]{app_add_person.png}
+\caption{Add person: identity, courses and guided face scan.}
+\end{subfigure}
+\caption{Hawkeye web application.}
+\label{fig:app}
+\end{figure*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{app_system_info.png}
+\caption{System info page: every inference model the application loads, its author, architecture and file location.}
+\label{fig:sysinfo}
+\end{figure}
+
+\subsection{Extensions}
+Beyond the three core modules, Hawkeye includes one innovation feature per member, each detailed in its owner's individual report. Multi-camera tracking (Le Mai Chi) follows people across the cameras and carries the check-in name between them (Section~\ref{sec:tracking}). The AI enrolment scan (Nguyen Duc Manh) guides registration and keeps only usable face frames, scored by a face-quality model. Glasses detection (Do Trinh Thuan Minh) flags eyeglasses with a MobileNetV3-Small classifier \cite{mobilenetv3}, although matching against photographs with the same eyewear works only with the mean-embedding variant and not with the application's current model. Face mask detection (Nguyen Hong Minh) is a landmark-based colour rule without trained weights that rejects masked frames during registration and flags masks on the Features demo and the doorway camera. Hand-gesture recognition (Do Minh Thanh) names hand gestures with a small MLP on the 21 landmarks of MediaPipe Hands \cite{mediapipe}, trained on a HaGRID sample \cite{hagrid}, and is shown on the Features demo page (Fig.~\ref{fig:gesture}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\columnwidth]{app_gesture.png}
+\caption{Hand-gesture recognition on the Features demo page: two hands are found with their 21 landmarks and named as \emph{like} (99\,\%) and \emph{stop} (78\,\%), while the face is recognised at the same time.}
+\label{fig:gesture}
+\end{figure}
+
+\section{Results}
+\subsection{Face verification}
+\label{sec:res_verif}
+The triplet model is clearly better (Table~\ref{tab:verif}, Fig.~\ref{fig:roc}). Its holdout AUC is 0.954 against 0.809, and at the frozen threshold it accepts 54.1\,\% of true matches against 26.8\,\% for classification at a similar false-match rate. Under the alternative policy of maximum balanced accuracy, the triplet model accepts 91.1\,\% of true matches but also 12.7\,\% of different-person pairs.
+
+\begin{table}[t]
+\caption{Face-verification results (thresholds frozen on calibration at FAR $\le$ 1\,\%)}
+\label{tab:verif}
+\centering\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}llccccc@{}}
+\toprule
+\textbf{Model} & \textbf{Metric} & \textbf{AUC all} & \textbf{AUC hold.} & \textbf{Thr.} & \textbf{TAR} & \textbf{FAR}\\
+\midrule
+Classif. & Cosine & 0.792 & 0.809 & $\ge$0.569 & 26.8\,\% & 2.4\,\%\\
+Classif. & Euclid. & 0.792 & 0.809 & $\le$0.928 & 26.8\,\% & 2.4\,\%\\
+Triplet (sel.) & Cosine & 0.954 & 0.954 & $\ge$0.525 & 54.1\,\% & 2.0\,\%\\
+Triplet & Euclid. & 0.954 & 0.954 & $\le$0.974 & 54.1\,\% & 2.0\,\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_roc.png}
+\caption{ROC curves for both models and both metrics on all 8,805 pairs (left) and on the independent holdout (right). The cosine and Euclidean curves of each model coincide.}
+\label{fig:roc}
+\end{figure}
+
+At the doorway, 194 labelled face crops from takes 1 and 3 were replayed. The application's model at its Kaggle threshold named 114 correctly and 73 wrongly, leaving 7 unknown, and when the true student was removed from the gallery to stand in for an unregistered person it still assigned a name to 178 crops. At a threshold of 0.70 these figures were 37, 4, 153 and 7, and the camera fine-tuned variant gave 49, 5, 140 and 9. The application therefore uses the model selected on Kaggle at 0.525, which at the doorway names most unregistered faces. These takes had been inspected before, the variant's threshold was fitted on take 1, and no real unregistered person was recorded, so the doorway figures are development estimates.
+
+\subsection{Anti-spoofing}
+On the evaluation split 286 of 314 live faces were accepted and 6,801 of 7,266 spoofs were rejected (Table~\ref{tab:spoof}). Because spoofs make up 96\,\% of that split, always answering ``spoof'' would already score about 96\,\% accuracy, so AUC and the APCER/BPCER pair are the meaningful measures. The rise of the error rates from development (5.5\,\%) to evaluation (6.4\,\% APCER, 8.9\,\% BPCER) is small, which suggests that the frozen threshold generalises within the dataset.
+
+\begin{table}[t]
+\caption{Anti-spoofing results on LCC-FASD at the development EER threshold (0.0239), before the team fine-tuning}
+\label{tab:spoof}
+\centering\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Split} & \textbf{Images} & \textbf{AUC} & \textbf{APCER} & \textbf{BPCER} & \textbf{ACER} & \textbf{Acc.}\\
+\midrule
+Development & 2,948 & 0.992 & 5.5\,\% & 5.4\,\% & 5.5\,\% & $\approx$94.5\,\%\\
+Evaluation & 7,580 & 0.978 & 6.4\,\% & 8.9\,\% & 7.7\,\% & 93.5\,\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Emotion detection}
+Fine-tuning ResNet-18 instead of training a small CNN raised FER2013 macro-F1 from 0.547 to 0.694 (Table~\ref{tab:emo}), a larger gain than in accuracy (0.666 to 0.706), so most of the improvement concerns the less frequent classes. Training on FER2013 alone did not carry over to AffectNet's in-the-wild faces (46.0\,\% accuracy), whereas adding AffectNet raised this to 66.1\,\% with no loss on FER2013, and the combined model is the one used in the application. Happy is recognised best, with an F1 of 0.89 on both sets, while fear and sad are the weakest classes and are mostly confused with surprise and neutral (Fig.~\ref{fig:confusion}).
+
+\begin{table}[t]
+\caption{Emotion results on the two test sets, never used for training or model selection}
+\label{tab:emo}
+\centering\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabularx}{\columnwidth}{@{}Ycccc@{}}
+\toprule
+\textbf{Model} & \textbf{FER acc.} & \textbf{FER F1} & \textbf{AffN acc.} & \textbf{AffN F1}\\
+\midrule
+Small CNN (FER2013) & 0.666 & 0.547 & 0.484 & 0.399\\
+ResNet-18 (FER2013) & 0.706 & 0.694 & 0.460 & 0.396\\
+ResNet-18 (FER2013 + AffectNet), used & 0.707 & 0.698 & 0.661 & 0.632\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.7\textwidth]{fig_confusion.png}
+\caption{Normalised confusion matrices of the selected emotion model (ResNet-18, FER2013 + AffectNet) on FER2013 (left) and AffectNet (right).}
+\label{fig:confusion}
+\end{figure*}
+
+\subsection{Tracking and attendance}
+Table~\ref{tab:ids} counts the extra track identities, the identities kept minus the real people, with the static filter applied. Before that filter was added, extending ByteTrack's buffer from 1\,s to 3\,s had already cut the extra identities on take 1's corridor camera from 11 to 7. With the filter, appearance re-identification is never worse and saves two identities on take 3, where three people stand in the doorway together. Most of the remaining extra identities come from people seen through the corridor glass and from people fully hidden behind others in the classroom.
+
+\begin{table}[t]
+\caption{Extra track identities (kept minus real people) with the static filter}
+\label{tab:ids}
+\centering\footnotesize
+\begin{tabular}{@{}llccc@{}}
+\toprule
+\textbf{Take} & \textbf{Camera} & \textbf{ByteTrack} & \textbf{BoT-SORT} & \textbf{BoT-SORT+ReID}\\
+\midrule
+1 & Corridor & 5 & 5 & 5\\
+1 & Classroom & 3 & 3 & 3\\
+1 & Doorway & 0 & 0 & 0\\
+3 & Corridor & 8 & 8 & 7\\
+3 & Classroom & 10 & 9 & 9\\
+3 & Doorway & 1 & 1 & 1\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:names} summarises the names given on the recorded takes. Checked against clothing and rendered frames, every name on take 1 and every doorway name on take 3 is the correct person. On take 1 the door hand-off names all four students on both room cameras, and the room-occupancy step names a further 8 track fragments, including the students seen through the corridor glass, without a single wrong name; as a result all four students are reported \emph{in class} at the end of the recording, compared with one before this step (Fig.~\ref{fig:multicam}). These recorded names come from the OpenCV SFace model \cite{sface}, which the team used as an independent reference to label the recordings, whereas the live system uses the team's own embedding.
+
+\begin{table}[t]
+\caption{Names given on the recorded takes}
+\label{tab:names}
+\centering\footnotesize
+\begin{tabularx}{\columnwidth}{@{}p{0.9cm} p{1.9cm} Y@{}}
+\toprule
+\textbf{Take} & \textbf{Doorway camera} & \textbf{Corridor and classroom cameras}\\
+\midrule
+1 & 4 of 4 named & 4 of 4 named on both cameras by the hand-off; 8 more fragments named after track breaks, none wrong\\
+3 & 3 of 3 named & 1 of 3 carried to the classroom camera (clothing colour and time); none to the corridor\\
+4, 8 & 1 of 1 named & Named on both cameras\\
+2, 5, 6, 7 & Nobody named: no usable face & ---\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\begin{subfigure}{0.495\textwidth}\centering
+\includegraphics[width=\linewidth]{mc_take1_t27.png}
+\caption{Demonstration take at 0:27: the corridor camera names two students through the glass, consistent with the classroom camera.}
+\end{subfigure}\hfill
+\begin{subfigure}{0.495\textwidth}\centering
+\includegraphics[width=\linewidth]{mc_take1_t48.png}
+\caption{At 0:48 the names persist after track breaks; a student walking in stays unknown.}
+\end{subfigure}\\[3pt]
+\begin{subfigure}{0.9\textwidth}\centering
+\includegraphics[width=\linewidth]{mc_take3_crowded.png}
+\caption{Take 3 at 0:16: three students check in together; only the classroom track that can be matched with confidence receives a name.}
+\end{subfigure}
+\caption{Multi-camera naming on the recorded takes.}
+\label{fig:multicam}
+\end{figure*}
+
+\subsection{Live doorway behaviour}
+Fig.~\ref{fig:live} shows the current application on two inputs. On the Features demo page, a phone screen held next to a real student is rejected as a spoof and receives no name, while glasses and mask results are reported for both faces. The real student, however, is named as a different member with a similarity of 0.607 against 0.602 for the true identity, a direct consequence of the low Kaggle threshold discussed above. When the recorded doorway video is streamed to the live doorway camera, a single student is verified, judged live and assigned an emotion, glasses and mask result. With three students together each face is processed independently, but one real face is rejected as a spoof, two faces can receive the same name and the mask rule raises a false alarm. Replaying the crowded take through the live pipeline gave all three faces in 95 of 108 frames, and the team model, after voting over frames, was correct on 42\,\% and wrong on 17\,\% of faces (Fig.~\ref{fig:faces}).
+
+\begin{figure*}[t]
+\centering
+\begin{subfigure}[t]{0.3\textwidth}\centering
+\includegraphics[width=\linewidth]{app_features_spoof_crop.png}
+\caption{Features demo: phone-screen spoof rejected; the real face is misnamed.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.215\textwidth}\centering
+\includegraphics[width=\linewidth]{app_live_take1_t8.5_att.png}
+\caption{Doorway, one student: verified and live.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.215\textwidth}\centering
+\includegraphics[width=\linewidth]{app_live_take3_t16.0_att.png}
+\caption{Three students: a false spoof and a wrong name.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.215\textwidth}\centering
+\includegraphics[width=\linewidth]{app_live_take3_t20.0_att.png}
+\caption{Three students: two faces share one name.}
+\end{subfigure}
+\caption{Doorway results in the current application, on a team spoof photograph and on the recorded doorway video.}
+\label{fig:live}
+\end{figure*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.82\columnwidth]{mf_face_outcomes.png}
+\caption{Per-face outcomes when the doorway recordings are replayed through the live pipeline. Voting over frames roughly doubles the correct answers but, in a crowd, also consolidates some incorrect names.}
+\label{fig:faces}
+\end{figure}
+
+\section{Discussion}
+\subsection{Face verification}
+At the same false-match budget the triplet model accepted twice as many true matches on calibration (54.4\,\% against 26.4\,\%), so it was chosen before the holdout was scored, and the holdout confirmed the gap. The comparison favours triplet training partly because it starts from the classification checkpoint, so it measures what metric learning adds on top of classification rather than comparing the two objectives from the same initialisation; directly optimising distances nevertheless produced a far better separated embedding, with a validation Recall@1 of 26.1\,\% against 20.3\,\%. Margin-based softmax losses such as CosFace \cite{cosface} and ArcFace \cite{arcface} combine the stability of classification training with an angular margin and are the usual next step, although the absolute accuracy of all such models depends strongly on the scale and resolution of the training identities, and the 64$\times$64 Kaggle crops are far smaller than the faces seen at the doorway.
+
+The doorway replay shows that a threshold calibrated on Kaggle pairs does not transfer to the camera. At 0.525 the model named 178 of 194 crops even when the true student had been removed from the gallery, and the live screenshots reproduce the effect, with two students sharing one name and a real student assigned to another member by a lead of only 0.005. For attendance a strict operating point is the safer choice, since a missed match costs a second look at the camera whereas a false match records the wrong student. Raising the threshold to 0.70 reduced unregistered acceptances from 178 to 7 at the cost of leaving most registered faces unknown, and the camera fine-tuned variant achieved a similar balance with a mean embedding per student and a required lead over the runner-up. Neither choice was adopted yet, because the variant's threshold was fitted on the same take on which it was evaluated and no genuinely unregistered person was recorded. A fair decision requires a fresh recording with registered and unregistered people, evaluated once with thresholds frozen beforehand, following the same calibration discipline used on the Kaggle pairs.
+
+\subsection{Anti-spoofing}
+Freezing the early MobileNetV2 blocks kept the liveness model small and fast enough to score every doorway frame, and the gap between development and evaluation stayed small. Within-dataset results, however, are known to overstate performance on unseen sensors and attack instruments \cite{liu_aux,cdcn}, and the reported metrics come only from LCC-FASD. The application's weights were then fine-tuned on team phone-screen spoofs, all captured by one member in one setting, and no saved result describes them at the application's threshold. The screenshots illustrate both sides of this trade-off: a phone screen held beside a real student is rejected with full confidence, yet in the crowded doorway one real, partly turned face was also rejected, and the replay of that take flagged 19\,\% of real faces. Averaging the score over ten crops per face reduces flicker but cannot correct a systematic bias towards spoof on tilted or occluded faces. Auxiliary supervision such as depth maps \cite{liu_aux}, central-difference convolutions designed for spoof texture \cite{cdcn} and, above all, a test set of printed photographs and phone replays captured at the doorway itself would make the liveness claim measurable for the attacks the system must actually stop.
+
+\subsection{Emotion detection}
+The gain from adding AffectNet shows that the main limit is the domain gap between posed 48$\times$48 greyscale faces and webcam crops rather than model capacity, which agrees with the observation that laboratory and in-the-wild expression datasets transfer poorly to each other \cite{fer_survey}. Fear and sad remain the weakest classes and are confused with surprise and neutral, so the emotion label is best read as an indication of engagement rather than as a measurement. Emotions in the live screenshots also change quickly between frames despite the one-second average, which suggests a longer smoothing window, or a coarser positive, neutral and negative scale, for any attendance-level summary.
+
+\subsection{Multi-camera tracking and attendance}
+The door hand-off and the room-occupancy step turn a single verified check-in into attendance on all three cameras without any appearance model, and on the demonstration take they produced no wrong name while keeping all four students in class. Their precision rests on the structure of the room: people are assumed to enter and leave only through the door, a lost track is assumed to reappear near where it ended, and several candidates always lead to an unknown label. These assumptions held in the recordings but were verified on two takes only. Standard multi-camera metrics such as IDF1 \cite{ristani} could not be computed because no box-level annotations exist, so the identity results above are counts of verified decisions rather than tracking scores. Learned appearance re-identification such as OSNet \cite{osnet} is the natural complement for the cases that remain unknown, and a proper assignment solver such as the Hungarian algorithm \cite{kuhn} would replace the exhaustive search of the crowded-door resolver once groups become larger than four people. The cross-camera matcher that would give each person one global identity, and the attendance rules that would write the result to the database, are still stubs.
+
+\subsection{System integration and cost}
+The stage registry proved valuable during integration: a model that failed to load or raised errors repeatedly was disabled on its own while the other stages continued, and this isolation exposed a defect in the liveness stage that only appeared with several faces in view. The doorway stages took a median of 62--69\,ms per frame in a frame-by-frame replay on a laptop, so a single doorway camera runs at roughly 15\,fps; enabling every optional model on the Features demo raised the cost to several hundred milliseconds per frame on the same machine, which is acceptable for a demonstration but argues for running the optional models less often than the core ones. Phones on the same Wi-Fi network were sufficient as cameras, and the corridor and classroom cameras need only person detection and tracking because identity is established at the door.
+
+\subsection{Privacy and fairness}
+Hawkeye stores face images and embeddings of identifiable students, records their movements between rooms and estimates their emotions, all of which are sensitive personal data. A deployment would require informed consent, a retention limit for recordings and session logs, and access restricted to the teaching staff. Face recognition accuracy is also known to vary across demographic groups \cite{frvt}, and the team's five members cannot reveal such effects, so the error rates reported here should not be assumed to hold for a full class. The emotion output in particular should not be used to evaluate individual students.
+
+\subsection{Limitations}
+The Kaggle crops are 64$\times$64 and the negative pairs use only six distinct anchor images, so the holdout figures may be optimistic for real cameras, and the doorway results confirm this domain gap. In recorded takes the occupancy step keeps names after a track breaks, but live mode still relies on the door hand-off alone, and one identity shared across all cameras is not yet implemented. When several people stand at the door together, most names are not carried to the other cameras. People who pass the doorway camera side-on or with their back to it are not recognised, as in takes 2, 5, 6 and 7. Finally, check-in, entry, exit and duration from a live session are saved only as CSV files, not to the database.
+
+\section{Conclusion}
+Hawkeye shows that three models trained by the team, a triplet face embedding, a partially fine-tuned liveness model and a fine-tuned emotion model, can run together at a doorway, and that person tracking on two further cameras can turn a single check-in into a view of entry, exit and time in class, although storing that record in the database remains to be done. The triplet embedding clearly outperforms the classification embedding on the Kaggle pairs, but real camera faces require their own, stricter operating point, which the application does not yet apply.
+
+\section*{Appendix: Contribution of Each Member}
+{\centering\footnotesize
+\begin{tabularx}{\columnwidth}{@{}p{1.55cm} p{1.3cm} Y@{}}
+\toprule
+\textbf{Member (ID)} & \textbf{Role} & \textbf{Main work in Hawkeye}\\
+\midrule
+Le Mai Chi (105555880) & Data engineering; owns submissions & Integration of all features, person tracking on three cameras, check-in naming and multi-camera hand-off, video data and ground truth; innovation: multi-camera tracking\\
+Nguyen Duc Manh (105547489) & Model architecture (leader) & Web application (Vue~3), FastAPI backend and pipeline, SQLite database, camera streaming, ArUco floor calibration; innovation: AI enrolment scan and face-quality model\\
+Do Trinh Thuan Minh (105555547) & Reporter & Face embedding models (classification and triplet), verification evaluation, report editing; innovation: glasses detection and eyewear-aware matching\\
+Nguyen Hong Minh (105554913) & Researcher & Anti-spoofing model; innovation: face mask detection\\
+Do Minh Thanh (105550306) & Software development & Emotion model; innovation: hand-gesture recognition\\
+\bottomrule
+\end{tabularx}\par}
+
+
+{\footnotesize
+\begin{thebibliography}{99}
+\setlength{\itemsep}{0pt}
+\bibitem{habumugisha} N.~Habumugisha, J.~Ngugi, and D.~Sumbiri, ``A multi-camera automated attendance system using LBPH-based face recognition,'' \emph{J. Inf. Technol.}, vol.~5, no.~12, pp.~18--29, 2025.
+\bibitem{facenet} F.~Schroff, D.~Kalenichenko, and J.~Philbin, ``FaceNet: A unified embedding for face recognition and clustering,'' in \emph{Proc. IEEE CVPR}, 2015, pp.~815--823.
+\bibitem{arcface} J.~Deng, J.~Guo, N.~Xue, and S.~Zafeiriou, ``ArcFace: Additive angular margin loss for deep face recognition,'' in \emph{Proc. IEEE/CVF CVPR}, 2019, pp.~4690--4699.
+\bibitem{cosface} H.~Wang \emph{et al.}, ``CosFace: Large margin cosine loss for deep face recognition,'' in \emph{Proc. IEEE/CVF CVPR}, 2018, pp.~5265--5274.
+\bibitem{lfw} G.~B. Huang, M.~Ramesh, T.~Berg, and E.~Learned-Miller, ``Labeled faces in the wild: A database for studying face recognition in unconstrained environments,'' Univ. Massachusetts, Amherst, Tech. Rep. 07-49, 2007.
+\bibitem{chingovska} I.~Chingovska, A.~Anjos, and S.~Marcel, ``On the effectiveness of local binary patterns in face anti-spoofing,'' in \emph{Proc. Int. Conf. Biometrics Special Interest Group (BIOSIG)}, 2012, pp.~1--7.
+\bibitem{liu_aux} Y.~Liu, A.~Jourabloo, and X.~Liu, ``Learning deep models for face anti-spoofing: Binary or auxiliary supervision,'' in \emph{Proc. IEEE/CVF CVPR}, 2018, pp.~389--398.
+\bibitem{sort} A.~Bewley, Z.~Ge, L.~Ott, F.~Ramos, and B.~Upcroft, ``Simple online and realtime tracking,'' in \emph{Proc. IEEE ICIP}, 2016, pp.~3464--3468.
+\bibitem{bytetrack} Y.~Zhang \emph{et al.}, ``ByteTrack: Multi-object tracking by associating every detection box,'' in \emph{Proc. ECCV}, 2022, pp.~1--21.
+\bibitem{deepsort} N.~Wojke, A.~Bewley, and D.~Paulus, ``Simple online and realtime tracking with a deep association metric,'' in \emph{Proc. IEEE ICIP}, 2017, pp.~3645--3649.
+\bibitem{osnet} K.~Zhou, Y.~Yang, A.~Cavallaro, and T.~Xiang, ``Omni-scale feature learning for person re-identification,'' in \emph{Proc. IEEE/CVF ICCV}, 2019, pp.~3702--3712.
+\bibitem{yunet} W.~Wu, H.~Peng, and S.~Yu, ``YuNet: A tiny millisecond-level face detector,'' \emph{Mach. Intell. Res.}, vol.~20, no.~5, pp.~656--665, 2023.
+\bibitem{kaggle} tranphamthanhtruc, ``Project dataset,'' \emph{Kaggle}. [Online]. Available: https://www.kaggle.com/datasets/tranphamthanhtruc/project-dataset
+\bibitem{lccfasd} D.~Timoshenko, K.~Simonchik, V.~Shutov, P.~Zhelezneva, and V.~Grishkin, ``Large crowdcollected facial anti-spoofing dataset,'' in \emph{Proc. Comput. Sci. Inf. Technol. (CSIT)}, 2019, pp.~123--126.
+\bibitem{fer} I.~J. Goodfellow \emph{et al.}, ``Challenges in representation learning: A report on three machine learning contests,'' in \emph{Proc. ICONIP}, 2013, pp.~117--124.
+\bibitem{affectnet} A.~Mollahosseini, B.~Hasani, and M.~H. Mahoor, ``AffectNet: A database for facial expression, valence, and arousal computing in the wild,'' \emph{IEEE Trans. Affect. Comput.}, vol.~10, no.~1, pp.~18--31, 2019.
+\bibitem{resnet} K.~He, X.~Zhang, S.~Ren, and J.~Sun, ``Deep residual learning for image recognition,'' in \emph{Proc. IEEE CVPR}, 2016, pp.~770--778.
+\bibitem{labelsmooth} C.~Szegedy, V.~Vanhoucke, S.~Ioffe, J.~Shlens, and Z.~Wojna, ``Rethinking the Inception architecture for computer vision,'' in \emph{Proc. IEEE CVPR}, 2016, pp.~2818--2826.
+\bibitem{adamw} I.~Loshchilov and F.~Hutter, ``Decoupled weight decay regularization,'' in \emph{Proc. ICLR}, 2019.
+\bibitem{erasing} Z.~Zhong, L.~Zheng, G.~Kang, S.~Li, and Y.~Yang, ``Random erasing data augmentation,'' in \emph{Proc. AAAI}, 2020, pp.~13001--13008.
+\bibitem{mixup} H.~Zhang, M.~Cisse, Y.~N. Dauphin, and D.~Lopez-Paz, ``mixup: Beyond empirical risk minimization,'' in \emph{Proc. ICLR}, 2018.
+\bibitem{hermans} A.~Hermans, L.~Beyer, and B.~Leibe, ``In defense of the triplet loss for person re-identification,'' \emph{arXiv:1703.07737}, 2017.
+\bibitem{mobilenetv2} M.~Sandler, A.~Howard, M.~Zhu, A.~Zhmoginov, and L.-C. Chen, ``MobileNetV2: Inverted residuals and linear bottlenecks,'' in \emph{Proc. IEEE/CVF CVPR}, 2018, pp.~4510--4520.
+\bibitem{imagenet} J.~Deng, W.~Dong, R.~Socher, L.-J. Li, K.~Li, and L.~Fei-Fei, ``ImageNet: A large-scale hierarchical image database,'' in \emph{Proc. IEEE CVPR}, 2009, pp.~248--255.
+\bibitem{iso30107} \emph{Information Technology --- Biometric Presentation Attack Detection --- Part 3: Testing and Reporting}, ISO/IEC 30107-3, 2017.
+\bibitem{yolo11} G.~Jocher and J.~Qiu, ``Ultralytics YOLO11,'' ver.~11.0.0, 2024. [Online]. Available: https://github.com/ultralytics/ultralytics
+\bibitem{botsort} N.~Aharon, R.~Orfaig, and B.-Z. Bobrovsky, ``BoT-SORT: Robust associations multi-pedestrian tracking,'' \emph{arXiv:2206.14651}, 2022.
+\bibitem{kalman} R.~E. Kalman, ``A new approach to linear filtering and prediction problems,'' \emph{J. Basic Eng.}, vol.~82, no.~1, pp.~35--45, 1960.
+\bibitem{aruco} S.~Garrido-Jurado, R.~Mu\~noz-Salinas, F.~J. Madrid-Cuevas, and M.~J. Mar\'in-Jim\'enez, ``Automatic generation and detection of highly reliable fiducial markers under occlusion,'' \emph{Pattern Recognit.}, vol.~47, no.~6, pp.~2280--2292, 2014.
+\bibitem{mobilenetv3} A.~Howard \emph{et al.}, ``Searching for MobileNetV3,'' in \emph{Proc. IEEE/CVF ICCV}, 2019, pp.~1314--1324.
+\bibitem{mediapipe} F.~Zhang \emph{et al.}, ``MediaPipe Hands: On-device real-time hand tracking,'' \emph{arXiv:2006.10214}, 2020.
+\bibitem{hagrid} A.~Kapitanov, K.~Kvanchiani, A.~Nagaev, R.~Kraynov, and A.~Makhliarchuk, ``HaGRID---HAnd Gesture Recognition Image Dataset,'' in \emph{Proc. IEEE/CVF WACV}, 2024, pp.~4572--4581.
+\bibitem{sface} Y.~Zhong, W.~Deng, J.~Hu, D.~Zhao, X.~Li, and D.~Wen, ``SFace: Sigmoid-constrained hypersphere loss for robust face recognition,'' \emph{IEEE Trans. Image Process.}, vol.~30, pp.~2587--2598, 2021.
+\bibitem{cdcn} Z.~Yu \emph{et al.}, ``Searching central difference convolutional networks for face anti-spoofing,'' in \emph{Proc. IEEE/CVF CVPR}, 2020, pp.~5295--5305.
+\bibitem{fer_survey} S.~Li and W.~Deng, ``Deep facial expression recognition: A survey,'' \emph{IEEE Trans. Affect. Comput.}, vol.~13, no.~3, pp.~1195--1215, 2022.
+\bibitem{ristani} E.~Ristani, F.~Solera, R.~Zou, R.~Cucchiara, and C.~Tomasi, ``Performance measures and a data set for multi-target, multi-camera tracking,'' in \emph{Proc. ECCV Workshops}, 2016, pp.~17--35.
+\bibitem{kuhn} H.~W. Kuhn, ``The Hungarian method for the assignment problem,'' \emph{Naval Res. Logist. Q.}, vol.~2, no.~1--2, pp.~83--97, 1955.
+\bibitem{frvt} P.~Grother, M.~Ngan, and K.~Hanaoka, ``Face recognition vendor test (FRVT) part 3: Demographic effects,'' NIST, Gaithersburg, MD, USA, Rep. NISTIR 8280, 2019.
+\end{thebibliography}}
+
+\end{document}
