@@ -4,7 +4,7 @@
     anti_spoofing     live or spoof (printed photo / phone screen)
     emotion           the facial expression
     glasses_detection whether each face is wearing glasses
-    mask_detection    whether each face is wearing a face mask (rule-based, needs YuNet landmarks)
+    mask_detection    whether each face is wearing a face mask (needs YuNet landmarks)
     gesture           the hand gesture of every hand in the frame: result["hands"]
 
 The models come from ml/<feature>/infer.py + <feature>.pt (see app/core/ml_models.py). A feature

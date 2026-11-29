@@ -295,7 +295,8 @@ if __name__ == "__main__":
 
 
 class MaskDetection(unittest.TestCase):
-    """ml/mask_detection on a drawn face: skin everywhere vs a blue mask over the nose, mouth and chin."""
+    """ml/mask_detection. The colour rule (the fallback without weights) on a drawn face: skin everywhere vs a blue mask
+    over the nose, mouth and chin; and the trained model's contract (score in 0..1, no decision for a tiny face)."""
     MARKS = [(80, 90), (120, 90), (100, 115), (85, 135), (115, 135)]
 
     def image(self, mask):
@@ -309,10 +310,22 @@ class MaskDetection(unittest.TestCase):
     def test_mask_is_detected_and_bare_face_is_not(self):
         from app.core.ml_models import load_infer
         m = load_infer("mask_detection")
-        self.assertTrue(m.check(self.image(True), self.MARKS)["mask"])
-        self.assertFalse(m.check(self.image(False), self.MARKS)["mask"])
+        self.assertTrue(m.heuristic_check(self.image(True), self.MARKS)["mask"])
+        self.assertFalse(m.heuristic_check(self.image(False), self.MARKS)["mask"])
 
     def test_face_at_the_border_gives_no_decision(self):
         from app.core.ml_models import load_infer
-        r = load_infer("mask_detection").check(self.image(False), [(5, 2), (9, 2), (7, 4), (6, 6), (8, 6)])
-        self.assertIsNone(r["mask"])
+        m = load_infer("mask_detection")
+        marks = [(5, 2), (9, 2), (7, 4), (6, 6), (8, 6)]
+        self.assertIsNone(m.heuristic_check(self.image(False), marks)["mask"])
+        self.assertIsNone(m.check(self.image(False), marks)["mask"])
+
+    def test_model_returns_a_probability_and_a_decision(self):
+        from app.core.ml_models import load_infer, weights_status
+        if not weights_status("mask_detection")["found"]:
+            self.skipTest("mask_detection.pt missing")
+        m = load_infer("mask_detection")
+        r = m.check(self.image(True), self.MARKS)
+        self.assertIsInstance(r["mask"], bool)
+        self.assertTrue(0.0 <= r["score"] <= 1.0)
+        self.assertEqual(r["mask"], r["score"] >= m.THRESHOLD)
