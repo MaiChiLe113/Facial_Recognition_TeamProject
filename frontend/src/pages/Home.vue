@@ -11,7 +11,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  demoTakes, fetchDashboard, fetchDemoConfig, fetchLive, fetchTracks, liveStreamUrl, removeLiveCamera,
+  demoTakes, fetchDashboard, fetchDemoConfig, fetchLive, fetchTracks, fetchTrails, liveStreamUrl, removeLiveCamera,
   startLiveLog, stopLiveLog, liveFeatures,
 } from '../api.js'
 import CameraCard from '../components/CameraCard.vue'
@@ -27,10 +27,12 @@ const POLL_MS = 1000
 
 const route = useRoute()
 const router = useRouter()
-// Recorded mode plays one demo video: the take set in data/video_config.json ("take"). The other takes stay on the
-// Drive (and in video_config.json for the ML scripts) but are not offered here.
-const { take: defaultTake } = demoTakes()
-const takeFromUrl = () => defaultTake
+// Recorded mode offers the takes listed in data/video_config.json ("recorded"), each under its own name: take 1 as
+// "Take 1" and take 3 as "Take 2". The other takes stay on the Drive (and in the config for the ML scripts).
+// Internally the real take number is used (track files, videos); only the label is renamed.
+const { take: defaultTake, recorded: recordedTakes } = demoTakes()
+const takeFromUrl = () => (recordedTakes.some((t) => t.take === Number(route.query.take)) ? Number(route.query.take) : defaultTake)
+const takeLabel = (n) => recordedTakes.find((t) => t.take === n)?.label ?? `Take ${n}`
 const recorded = computed(() => route.query.source === 'recorded')
 const selected = ref(takeFromUrl())
 
@@ -38,8 +40,8 @@ const dash = ref(null)       // course, roster, map and the live-mode event log 
 const demo = ref(null)       // camera list (labels, places) and, in Recorded mode, the take's video URLs
 
 // ---------------- source switch ----------------
-function setSource(source) {
-  const query = source === 'recorded' ? { source } : {}
+function setSource(source, take = selected.value) {
+  const query = source === 'recorded' ? { source, take: String(take) } : {}
   router.replace({ query })
 }
 watch(recorded, (on) => {
@@ -227,6 +229,7 @@ const handsOf = (camId) => liveOf(camId)?.hands ?? []
 
 // ---------------- recorded (was MultiCam) ----------------
 const tracks = ref({})
+const takeTrails = ref([])     // room-map trails of the recorded take (GET /api/trails)
 const message = ref('')
 const cards = {}
 const videoOf = (camId) => cards[camId]?.video
@@ -237,6 +240,8 @@ const { srcs, playing, position, duration, seek, play, togglePause, restart, sto
 function loadTake(n) {
   fetchDemoConfig(n).then((d) => { if (selected.value === n) demo.value = d })
   tracks.value = {}
+  takeTrails.value = []
+  fetchTrails(n).then((t) => { if (selected.value === n) takeTrails.value = t })
   Promise.all(ORDER.map((c) => fetchTracks(c, n))).then((list) => {
     if (selected.value === n) tracks.value = Object.fromEntries(ORDER.map((c, i) => [c, list[i]]))
   })
@@ -244,6 +249,15 @@ function loadTake(n) {
 function startRecorded() {
   selected.value = takeFromUrl()
   loadTake(selected.value)
+}
+// Another take from the menu: stop the current one and load the new one (press Play to start it).
+function choose(n) {
+  if (n === selected.value && demo.value?.take === n) return
+  stop()
+  selected.value = n
+  message.value = ''
+  setSource('recorded', n)
+  loadTake(n)
 }
 
 const streamable = computed(() => demo.value && !demo.value.offline && demo.value.take === selected.value
@@ -256,8 +270,8 @@ function playTake() {
     message.value = demo.value?.offline
       ? 'The backend is not running, so videos cannot stream. Start uvicorn.'
       : demo.value?.take !== selected.value
-        ? `Loading take ${selected.value}…`
-        : `No video found for take ${selected.value}. Check HAWKEYE_VIDEO_ROOT in backend/.env.`
+        ? `Loading ${takeLabel(selected.value)}…`
+        : `No video found for ${takeLabel(selected.value)}. Check HAWKEYE_VIDEO_ROOT in backend/.env.`
     return
   }
   const ready = cameras.value.filter((c) => c.available)
@@ -279,8 +293,13 @@ const roster = computed(() => {
     Object.fromEntries(cameras.value.map((c) => [c.cam_id, c.offset_s || 0])), position.value, hasVideo.value)
 })
 
-// Live map trails of the session (kept after Stop; empty before the first Start).
-const trails = computed(() => (started.value || sessionEvents.value.length ? Object.values(sessionTrails.value) : null))
+// Map trails. Live: the session's trails (kept after Stop; empty before the first Start). Recorded: the take's trails
+// (GET /api/trails), drawn up to the playback position; nothing before Play, and Restart / another take start empty.
+const trails = computed(() => {
+  if (!recorded.value) return started.value || sessionEvents.value.length ? Object.values(sessionTrails.value) : null
+  if (!hasVideo.value) return takeTrails.value.map((tr) => ({ ...tr, points: [] }))
+  return takeTrails.value.map((tr) => ({ ...tr, points: tr.points.filter((p) => p[0] <= position.value + 0.05) }))
+})
 
 // Playback line: drag to scrub. While dragging, the videos pause and resume on release.
 let wasPlaying = false
@@ -324,6 +343,9 @@ const capitalise = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s)
       </div>
       <div class="demo-controls bar-right">
         <template v-if="recorded">
+          <select class="input compact" aria-label="Recorded take" :value="selected" @change="choose(Number($event.target.value))">
+            <option v-for="t in recordedTakes" :key="t.take" :value="t.take">{{ t.label }}</option>
+          </select>
           <!-- One button: loads and plays the take the first time, then pauses / resumes it. -->
           <button class="btn" :disabled="!hasVideo" @click="restart">Restart</button>
           <button class="btn primary" @click="hasVideo ? togglePause() : playTake()">{{ playing ? '❚❚ Pause' : '▶ Play' }}</button>
@@ -392,11 +414,13 @@ const capitalise = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s)
     </div>
 
     <!-- Recorded: the take's event log under the playback line. Live: event log and 2D tracking map side by side. -->
-    <EventLog v-if="recorded" class="demo-log recorded-log" :events="takeEvents" :title="`Event log · take ${selected}`" />
-    <div v-else class="grid-log-map">
-      <!-- The session's events, recorded from the cameras between Start and Stop (empty before Start). -->
-      <EventLog :events="sessionEvents" :title="started ? 'Event log · live' : 'Event log'" />
-      <RoomMap :map="dash.map" :room="dash.course.room" :trails="trails" :time="clock" />
+    <!-- Event log and 2D room map side by side, in both sources. -->
+    <div class="grid-log-map">
+      <EventLog v-if="recorded" class="demo-log" :events="takeEvents" :title="`Event log · ${takeLabel(selected)}`" />
+      <!-- Live: the session's events, recorded from the cameras between Start and Stop (empty before Start). -->
+      <EventLog v-else :events="sessionEvents" :title="started ? 'Event log · live' : 'Event log'" />
+      <RoomMap :map="dash.map" :room="dash.course.room" :trails="trails"
+        :time="recorded ? (hasVideo ? position : undefined) : clock" />
     </div>
 
     <ClassRoster :roster="roster" />
@@ -415,7 +439,6 @@ const capitalise = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s)
 .att-option { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .att-option input:disabled { cursor: not-allowed; }
 .save-log { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.recorded-log { margin-bottom: var(--space-5); }
 .home-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; }
 .home-bar h1 { justify-self: start; white-space: nowrap; }
 .bar-right { justify-self: end; justify-content: flex-end; }

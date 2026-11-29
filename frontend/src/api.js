@@ -49,6 +49,15 @@ export async function fetchTracks(camId, take) {
   }
 }
 
+// Room-map trails of a recorded take (backend/app/api/demo.py): [{ track_id, name, points: [[t, x, y]] }], or [] offline.
+export async function fetchTrails(take) {
+  try {
+    return (await getJson(take == null ? '/api/trails' : `/api/trails?take=${take}`)).trails ?? []
+  } catch {
+    return []
+  }
+}
+
 // ---- pages beyond Home --------------------------------------------------------------
 // Served from SQLite by backend/app/api/records.py. Without the backend, each call falls back to data/mock.
 // Shapes:
@@ -86,7 +95,9 @@ export async function fetchSessions() {
 
 // All recorded takes (data/video_config.json); the backend streams any of them with ?take=N.
 export function demoTakes() {
-  return { take: videoConfig.take, takes: videoConfig.takes }
+  // recorded: the takes Recorded mode offers, with their shown names (data/video_config.json "recorded")
+  const recorded = videoConfig.recorded ?? [{ take: videoConfig.take, label: `Take ${videoConfig.take}` }]
+  return { take: videoConfig.take, takes: videoConfig.takes, recorded }
 }
 
 // Manual change from the History roster. Returns { ok, row } or { ok: false, message }.
