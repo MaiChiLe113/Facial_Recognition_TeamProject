@@ -1,0 +1,25 @@
+{
+  "historical_reported": {
+    "auc": 0.9784,
+    "spoof_accepted": 465,
+    "live_rejected": 28,
+    "n_spoof": 7266,
+    "n_live": 314
+  },
+  "current_at_checkpoint_threshold": {
+    "threshold": 0.023884648457169533,
+    "auc": 0.9783662148633983,
+    "spoof_accepted": 465,
+    "live_rejected": 28,
+    "live_scores_exactly_at_checkpoint_threshold": 1
+  },
+  "current_at_comparison_threshold": {
+    "threshold": 0.0239,
+    "auc": 0.9783662148633983,
+    "spoof_accepted": 465,
+    "live_rejected": 29,
+    "live_scores_exactly_at_checkpoint_threshold": 1
+  },
+  "match_rule": "score_live >= threshold",
+  "note": "At the exact checkpoint threshold v1 reproduces the historical AUC and error counts. One live score equals the exact threshold and is rejected at the rounded comparison threshold."
+}

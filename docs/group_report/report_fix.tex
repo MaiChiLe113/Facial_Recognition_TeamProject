@@ -61,7 +61,7 @@ Do Trinh Thuan Minh & Do Minh Thanh\\
 \end{center}
 }]
 
-\noindent\textit{Abstract}---Manual roll calls record only that a student arrived, and many face systems can be deceived by a printed photograph. Hawkeye is a classroom attendance system built around three models trained by the team, a ResNet-18 face embedding trained with classification and with triplet loss, a partially fine-tuned MobileNetV2 that rejects non-live faces, and a fine-tuned ResNet-18 that recognises seven emotions. All three run on the doorway face inside a web application, while a corridor camera and a classroom camera track every person so that the application reports entry, exit and time in class. The triplet embedding reaches a holdout AUC of 0.954 against 0.809 for the classification embedding, the liveness model reaches an evaluation AUC of 0.978 on LCC-FASD, and the combined emotion model reaches 70.7\,\% accuracy on FER2013 and 66.1\,\% on AffectNet. Names confirmed at the door are carried to the other cameras and kept on the right people after their tracks break, which yields correct attendance for all four students of the demonstration recording. Real camera faces nevertheless require a stricter verification threshold than the one selected on the Kaggle pairs.
+\noindent\textit{Abstract}---Manual roll calls record only that a student arrived, and many face systems can be deceived by a printed photograph. Hawkeye is a classroom attendance system built around three models trained by the team, a ResNet-18 face embedding trained with classification and with triplet loss, a partially fine-tuned MobileNetV2 that rejects non-live faces, and a fine-tuned ResNet-18 that recognises seven emotions. All three run on the doorway face inside a web application, while a corridor camera and a classroom camera track every person so that the application reports entry, exit and time in class. The triplet embedding reaches a holdout AUC of 0.954 against 0.809 for the classification embedding, the initial liveness checkpoint (v1) reaches AUC 0.9784 on LCC-FASD and the application checkpoint (v2) reaches 0.8717, and the combined emotion model reaches 70.7\,\% accuracy on FER2013 and 66.1\,\% on AffectNet. Names confirmed at the door are carried to the other cameras and kept on the right people after their tracks break, which yields correct attendance for all four students of the demonstration recording. Real camera faces nevertheless require a stricter verification threshold than the one selected on the Kaggle pairs.
 
 \section{Introduction}
 Hawkeye combines three models trained by the team. \textbf{Face verification} uses a ResNet-18 embedding trained with classification and with triplet loss and compared with cosine and Euclidean scoring, \textbf{anti-spoofing} uses a partially fine-tuned MobileNetV2 that rejects non-live faces, and \textbf{emotion detection} uses a fine-tuned ResNet-18 for seven emotions. All three run on the doorway face inside a web application, while two further cameras track each person, so that the application can show entry, exit and time in class during a session. Automated attendance with face recognition has been demonstrated with classical descriptors such as LBPH across several cameras \cite{habumugisha}, while modern verification relies on deep embeddings learned with metric or margin-based losses \cite{facenet,arcface,cosface} and benchmarked on unconstrained faces \cite{lfw}. Liveness checking is needed because both printed photographs and screen replays defeat a recogniser that sees only appearance \cite{chingovska,liu_aux}, and multi-camera people tracking usually combines frame-by-frame detection with motion-based association \cite{sort,bytetrack} and appearance re-identification \cite{deepsort,osnet}. Hawkeye combines these strands in a single classroom system and evaluates each model separately as well as end to end. The project resources are available at the following locations.
@@ -174,7 +174,7 @@ App weights & Further fine-tuned on team photos and phone-screen spoofs: blocks 
 \end{tabularx}
 \end{table}
 
-The threshold is set at the equal error rate on the development split and applied unchanged to the evaluation split. At run time the score of each face is averaged over its last ten crops, and the face is live if the mean reaches the threshold. Every face in the frame is checked, so a phone held next to a real person is detected as well. Results are reported with AUC and the ISO/IEC 30107-3 metrics \cite{iso30107}: APCER (spoofs accepted as live), BPCER (live faces rejected) and ACER, their mean.
+The v1 cutoff was selected at the equal error rate on the LCC-FASD development split. The team-fine-tuned v2 inherits this cutoff for the cameras and Features demo. At run time the score of each face is averaged over up to ten crops, and the face is live if the mean reaches the cutoff. The enrolment scan uses a cutoff of 0.4. We report AUC, APCER (spoofs accepted as live), BPCER (live faces rejected) and ACER (the mean of APCER and BPCER) \cite{iso30107}.
 
 \subsection{Emotion detection}
 Three seven-class models were trained in one notebook, a small CNN from scratch as a baseline (four blocks of 32, 64, 128 and 256 channels, each with two $3\times3$ convolution, batch-normalisation and ReLU layers followed by max pooling and dropout 0.25, then a 256-unit fully connected layer with dropout 0.5 and a seven-class output), a ResNet-18 fine-tuned on FER2013 \cite{fer}, and the same ResNet-18 fine-tuned on FER2013 together with an AffectNet subset \cite{affectnet} (Table~\ref{tab:emo_train}). AffectNet was added after the FER2013-only model performed poorly on real webcam faces, particularly with glasses. Its contempt class was dropped and the remaining labels were mapped to the FER2013 order, and each AffectNet face was cut with YuNet as a square as tall as the face box and converted to 48$\times$48 greyscale, so that training crops match the crops produced by the application. At run time the face-box crop is classified in about 11--18\,ms on a laptop CPU, and class probabilities are averaged over the last second to prevent the label from flickering between frames.
@@ -289,7 +289,7 @@ Table~\ref{tab:summary} summarises the model chosen for each module and the evid
 \textbf{Module} & \textbf{Selected} & \textbf{Key result and reason}\\
 \midrule
 Face verification & ResNet-18, triplet loss, cosine & Holdout AUC 0.954 vs 0.809 for classification; twice the true-match rate at the same false-match budget. Cosine and Euclidean give identical rankings; cosine is bounded and easier to threshold\\
-Anti-spoofing & MobileNetV2, blocks 14--18 fine-tuned & Evaluation AUC 0.978, ACER 7.7\,\% on LCC-FASD; small enough to score every doorway frame\\
+Anti-spoofing & MobileNetV2 v2, team fine-tuned & App uses v2. V1 gives lower ACER at both cutoffs on LCC-FASD and on the sampled demo replay\\
 Emotion & ResNet-18, FER2013 + AffectNet & AffectNet accuracy 66.1\,\% vs 46.0\,\% (FER2013 only) with no loss on FER2013 (70.7\,\%); better on webcam faces\\
 Tracking & YOLO11n + BoT-SORT or ByteTrack; door hand-off & All four students named on both room cameras in take 1 with no wrong name\\
 \bottomrule
@@ -347,28 +347,51 @@ Camera fine-tuned variant & 49 & 5 & 140 & 9\\
 The Kaggle threshold does not transfer: at 0.525 the model names 178 of 194 crops even when the true student is absent. A stricter threshold of 0.70 almost removes these false names, but leaves most registered faces unknown. The application keeps 0.525 because it is the only threshold chosen under the frozen calibration protocol. The 0.70 setting and the variant were both tuned on recordings the team had already inspected, and no real unregistered person was recorded. These doorway figures are therefore development estimates, and the threshold decision is discussed in Section~\ref{sec:disc_verif}.
 
 \subsection{Anti-spoofing}
-On the evaluation split 286 of 314 live faces were accepted and 6,801 of 7,266 spoofs were rejected (Table~\ref{tab:spoof}). Because spoofs make up 96\,\% of that split, always answering ``spoof'' would already score about 96\,\% accuracy, so AUC and the APCER/BPCER pair are the meaningful measures. The rise of the error rates from development (5.5\,\%) to evaluation (6.4\,\% APCER, 8.9\,\% BPCER) is small, which suggests that the frozen threshold generalises within the dataset.
+We scored v1 and v2 on the same held-out LCC-FASD evaluation images using single-image inference and identical $224\times224$ preprocessing. V2 was fine-tuned on team data after v1, so the public evaluation split was held out from both training runs. At each preset cutoff, v2 accepted more spoofs and rejected more live images than v1 (Table~\ref{tab:spoof}). Raising the cutoff to 0.4 reduced spoof acceptances for both checkpoints and increased live rejections.
 
-Fig.~\ref{fig:phone_spoof} shows the application's weights on a screen-replay attack. A phone displaying a registered member's photograph is held up to the Features demo webcam. The face is found, but it scores 0 against the 0.0239 threshold in every logged frame over about six seconds, so it is reported as a spoof and is never named. This is a single qualitative test, not a measured attack rate.
+At the exact stored cutoff, v1 reproduced the earlier AUC of 0.9784, with 465 of 7,266 spoof images accepted and 28 of 314 live images rejected. One live score equalled that cutoff, so the rounded comparison value of 0.0239 rejects 29 live images.
+
+Fig.~\ref{fig:phone_spoof} shows one qualitative replay in the Features demo. The app detects the face displayed on the phone and labels it as spoof in the shown session. The demonstration illustrates how the liveness verdict prevents identity matching on that face.
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{app_phone_spoof.png}
-\caption{Screen-replay attack on the Features demo page. A registered member's photograph on a phone is rejected as a spoof (100\,\%); the session log on the right shows a liveness score of 0 in every frame against the threshold of 0.0239.}
+\caption{One screen replay in the Features demo. The face displayed on the phone is detected and labelled as spoof at the camera cutoff.}
 \label{fig:phone_spoof}
 \end{figure}
 
 \begin{table}[t]
-\caption{Anti-spoofing results on LCC-FASD at the development EER threshold (0.0239), before the team fine-tuning}
+\caption{Anti-spoofing checkpoint comparison on the LCC-FASD evaluation split}
 \label{tab:spoof}
 \centering\footnotesize
-\setlength{\tabcolsep}{3.5pt}
-\begin{tabular}{@{}lcccccc@{}}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrrrrr@{}}
 \toprule
-\textbf{Split} & \textbf{Images} & \textbf{AUC} & \textbf{APCER} & \textbf{BPCER} & \textbf{ACER} & \textbf{Acc.}\\
+\textbf{Model} & \textbf{Cutoff} & \textbf{Live / spoof} & \textbf{AUC} & \textbf{APCER} & \textbf{BPCER} & \textbf{ACER}\\
 \midrule
-Development & 2,948 & 0.992 & 5.5\,\% & 5.4\,\% & 5.5\,\% & $\approx$94.5\,\%\\
-Evaluation & 7,580 & 0.978 & 6.4\,\% & 8.9\,\% & 7.7\,\% & 93.5\,\%\\
+v1 & 0.0239 & 314 / 7,266 & 0.9784 & 6.40\,\% & 9.24\,\% & 7.82\,\%\\
+v2 & 0.0239 & 314 / 7,266 & 0.8717 & 12.30\,\% & 31.21\,\% & 21.76\,\%\\
+v1 & 0.4 & 314 / 7,266 & 0.9784 & 1.75\,\% & 17.52\,\% & 9.63\,\%\\
+v2 & 0.4 & 314 / 7,266 & 0.8717 & 3.56\,\% & 48.09\,\% & 25.83\,\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+We also sampled one live face and one phone-displayed portrait every two seconds over the first 28 seconds of the existing demonstration recording. YuNet detected both faces in all 15 sampled frames of the camera-call tile, which is separate from the annotated app output. Both checkpoints received the same crops with the app's 25\,\% crop margin. V1 classified all sampled crops correctly at both cutoffs. For v2, raising the cutoff removed one spoof acceptance and added six live rejections (Table~\ref{tab:spoof_replay}).
+
+\begin{table}[t]
+\caption{Frame-level results from one demo replay (15 live and 15 phone-spoof crops)}
+\label{tab:spoof_replay}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Model} & \textbf{Cutoff} & \textbf{AUC} & \textbf{APCER} & \textbf{BPCER} & \textbf{ACER}\\
+\midrule
+v1 & 0.0239 & 1.000 & 0/15 (0.0\,\%) & 0/15 (0.0\,\%) & 0.0\,\%\\
+v2 & 0.0239 & 0.920 & 1/15 (6.7\,\%) & 7/15 (46.7\,\%) & 26.7\,\%\\
+v1 & 0.4 & 1.000 & 0/15 (0.0\,\%) & 0/15 (0.0\,\%) & 0.0\,\%\\
+v2 & 0.4 & 0.920 & 0/15 (0.0\,\%) & 13/15 (86.7\,\%) & 43.3\,\%\\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -498,7 +521,7 @@ The doorway replay shows that a threshold calibrated on Kaggle pairs does not tr
 The team kept 0.525 in the application on purpose. Switching to 0.70 or to the variant would mean choosing an operating point on the same recordings that are used to judge it, which is the mistake the Kaggle protocol was designed to avoid. The recommended next step is therefore a fresh recording with registered and unregistered people. A threshold would be fixed on one part of it and tested once on the rest, with the same calibration discipline used on the Kaggle pairs. Until then, the doorway name should be confirmed by the teacher rather than trusted on its own.
 
 \subsection{Anti-spoofing}
-Freezing the early MobileNetV2 blocks kept the liveness model small and fast enough to score every doorway frame, and the gap between development and evaluation stayed small. Within-dataset results, however, are known to overstate performance on unseen sensors and attack instruments \cite{liu_aux,cdcn}, and the reported metrics come only from LCC-FASD. The application's weights were then fine-tuned on team phone-screen spoofs, all captured by one member in one setting, and no saved result describes them at the application's threshold. The screenshots show both sides of this trade-off. Phone replays are rejected with full confidence (Figs.~\ref{fig:phone_spoof} and~\ref{fig:live}a), yet in the crowded doorway one real, partly turned face was also rejected, and the replay of that take flagged 19\,\% of real faces. Printed photographs have not yet been tested at the doorway. Averaging the score over ten crops per face reduces flicker but cannot correct a systematic bias towards spoof on tilted or occluded faces. Auxiliary supervision such as depth maps \cite{liu_aux}, central-difference convolutions designed for spoof texture \cite{cdcn} and, above all, a test set of printed photographs and phone replays captured at the doorway itself would make the liveness claim measurable for the attacks the system must actually stop.
+The app runs v2, which was adapted to team images and phone-screen spoofs from one capture setting. V1 gives the lower ACER at both operating points on LCC-FASD and on the sampled demo replay. The replay uses one subject and one continuous phone presentation from a compressed recording, so the frame scores are correlated. The experiment scores individual crops, while the app averages up to ten. Performance can change with the sensor and presentation medium \cite{liu_aux,cdcn}. Further independent presentations, including printed photographs, are needed to estimate doorway error rates.
 
 \subsection{Emotion detection}
 The gain from adding AffectNet shows that the main limit is the domain gap between posed 48$\times$48 greyscale faces and webcam crops rather than model capacity, which agrees with the observation that laboratory and in-the-wild expression datasets transfer poorly to each other \cite{fer_survey}. Fear and sad remain the weakest classes and are confused with surprise and neutral, so the emotion label is best read as an indication of engagement rather than as a measurement. Emotions in the live screenshots also change quickly between frames despite the one-second average, which suggests a longer smoothing window, or a coarser positive, neutral and negative scale, for any attendance-level summary.
@@ -516,7 +539,7 @@ Hawkeye stores face images and embeddings of identifiable students, records thei
 The Kaggle crops are 64$\times$64 and the negative pairs use only six distinct anchor images, so the holdout figures may be optimistic for real cameras, and the doorway results confirm this domain gap. In recorded takes the occupancy step keeps names after a track breaks, but live mode still relies on the door hand-off alone, and one identity shared across all cameras is not yet implemented. When several people stand at the door together, most names are not carried to the other cameras. People who pass the doorway camera side-on or with their back to it are not recognised, as in takes 2, 5, 6 and 7. Finally, check-in, entry, exit and duration of a live session are computed by the web page rather than the backend, so they reach the database only when the session is stopped with saving enabled.
 
 \section{Conclusion}
-Hawkeye shows that three models trained by the team, a triplet face embedding, a partially fine-tuned liveness model and a fine-tuned emotion model, can run together at a doorway, and that person tracking on two further cameras can turn a single check-in into a view of entry, exit and time in class, and that this record can be stored in the database when a session ends, although moving the attendance rules into the backend remains to be done. The triplet embedding clearly outperforms the classification embedding on the Kaggle pairs, but real camera faces require their own, stricter operating point, which the application does not yet apply.
+Hawkeye shows that three models trained by the team, a triplet face embedding, a partially fine-tuned liveness model and a fine-tuned emotion model, can run together at a doorway, and that person tracking on two further cameras can turn a single check-in into a view of entry, exit and time in class, and that this record can be stored in the database when a session ends, although moving the attendance rules into the backend remains to be done. The triplet embedding clearly outperforms the classification embedding on the Kaggle pairs, but real camera faces require their own, stricter operating point, which the application does not yet apply. The initial liveness checkpoint gives lower ACER than the team-adapted app checkpoint at both cutoffs on LCC-FASD and in one recorded phone replay. The doorway checkpoint and cutoff need validation with independent camera presentations.
 
 \section*{Appendix: Contribution of Each Member}
 {\centering\footnotesize
