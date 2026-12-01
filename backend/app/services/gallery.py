@@ -31,6 +31,7 @@ SEARCH_SIDES = (1600, 960, 640, 480)   # a face that fills a close-up is found a
 MIN_FACE_PX = 24     # smallest face accepted in an enrolment photo (at the search size)
 RELAXED_FACE_CONF = 0.5   # enrolment retry when the strict detector (0.8) finds nothing: profiles, masks, hoods
 EMBEDDING_CACHE = DATA_DIR / "raw" / "face_embeddings.npz"
+RECOGNITION_THRESHOLD = 0.7      # default face-recognition cosine cutoff (live cameras, Features demo)
 GLASSES_RECOGNITION_FLOOR = 0.74  # calibrated on development identities with the checked-in centroid model
 
 _lock = threading.Lock()
@@ -274,13 +275,14 @@ def registered_profiles():
 def identify_face(infer, crop, profiles, threshold, glasses=None):
     """Match a face and return its identity, score and optional per-face cutoff."""
     full, bare = profiles
+    if threshold is None:
+        threshold = RECOGNITION_THRESHOLD
     if bare is not None and infer.matching_strategy() == "centroid":
         glasses = _eyewear(crop) if glasses is None else glasses
         if glasses is False:
             full = bare
         elif glasses is True:
-            current = infer.threshold() if threshold is None else threshold
-            threshold = max(current, GLASSES_RECOGNITION_FLOOR)
+            threshold = max(threshold, GLASSES_RECOGNITION_FLOOR)
     student_id, score = infer.identify(crop, full, threshold)
     return student_id, score, threshold
 

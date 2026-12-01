@@ -78,7 +78,7 @@ def _default_threshold(feature):
     """The threshold saved inside the weights file (loads the model on first use)."""
     infer = load_infer(feature)
     if feature == "face_recognition":
-        return float(infer.threshold())
+        return gallery.RECOGNITION_THRESHOLD
     return float(infer._load()["threshold"])    # anti_spoofing has no public accessor; ml/ is not ours to edit
 
 
@@ -246,7 +246,7 @@ def analyze(image, features, client="default", threshold=None, liveness_threshol
         result["hands"] = hands
     if "face_recognition" in features:
         try:                                 # the value actually used: the custom one, else the weights' own
-            result["threshold"] = threshold if threshold is not None else float(load_infer("face_recognition").threshold())
+            result["threshold"] = threshold if threshold is not None else gallery.RECOGNITION_THRESHOLD
         except Exception:  # noqa: BLE001 - the model error is already in errors
             result["threshold"] = threshold
     if "anti_spoofing" in features:
