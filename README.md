@@ -95,8 +95,9 @@ MobileNetV2 (ImageNet weights, partially fine-tuned) that classifies a face as l
 | Testing and further fine-tuning on team photos | [`liveness_train_test.ipynb`](ml/anti_spoofing/liveness_train_test.ipynb), [`finetune_team.py`](ml/anti_spoofing/finetune_team.py) |
 | Inference | [`infer.py`](ml/anti_spoofing/infer.py) |
 
-`anti_spoofing_v1.pt` is the model trained on LCC-FASD. The app loads
-`anti_spoofing_v2.pt` (v1 fine-tuned on team photos). LCC-FASD results do not describe the fine-tuned weights.
+`anti_spoofing_v1.pt` is the model trained on LCC-FASD, and the one the app loads. `anti_spoofing_v2.pt` (v1 fine-tuned on
+team photos) is kept for comparison only: it scored AUC 0.872 against 0.978 for v1 on the LCC-FASD evaluation split and
+rejected many live faces in the demo video ([`results_comparison/`](ml/anti_spoofing/results_comparison/README.md)).
 
 ### 3. Emotion detection: [`ml/emotion/`](ml/emotion/)
 

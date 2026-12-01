@@ -5,7 +5,7 @@ Convention: ml/<feature>/infer.py is the code and ml/<feature>/<feature>.pt is t
     FEATURES = face_recognition, anti_spoofing, emotion
 
     infer = load_infer("anti_spoofing")      # the module ml/anti_spoofing/infer.py (imports no torch yet)
-    weights_file("anti_spoofing")            # <repo>/ml/anti_spoofing/anti_spoofing_v2.pt
+    weights_file("anti_spoofing")            # <repo>/ml/anti_spoofing/anti_spoofing_v1.pt
     weights_status("anti_spoofing")          # {"feature", "weights", "found", "expected_file"}
     crop_face(image, box, "anti_spoofing")   # the face cut out the way that model expects (MARGIN)
 
@@ -20,7 +20,7 @@ from ..config import REPO_DIR
 ML_DIR = REPO_DIR / "ml"
 FEATURES = ("face_recognition", "anti_spoofing", "emotion")
 DEMO_FEATURES = (*FEATURES, "glasses_detection", "mask_detection", "gesture")
-WEIGHTS_NAME = {"anti_spoofing": "anti_spoofing_v2.pt"}   # weights not named <feature>.pt
+WEIGHTS_NAME = {"anti_spoofing": "anti_spoofing_v1.pt"}   # weights not named <feature>.pt
 NO_WEIGHTS = ()   # features that run without a .pt file (none now: mask_detection has weights and a colour-rule fallback)
 
 # Margin around a detected face box, per model, as a fraction of the box size on each side.
