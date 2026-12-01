@@ -3,8 +3,8 @@
     HAWKEYE_DRIVE_ROOT=data python ml/anti_spoofing/finetune_team.py            # cross-validate, then train on all
     HAWKEYE_DRIVE_ROOT=data python ml/anti_spoofing/finetune_team.py --cv-only  # numbers only, writes nothing
 
-Writes ml/anti_spoofing/anti_spoofing_v2.pt (same format as anti_spoofing.pt). This is the file the app loads, so a
-run that writes it replaces the app's model.
+Writes ml/anti_spoofing/anti_spoofing_v2.pt (same format as anti_spoofing.pt). The app no longer loads it: this fine-tune
+overfits the team photos (LCC-FASD AUC 0.872 against 0.978 for v1, results_comparison/), so v1 is the default.
 
 Data (cut with the pipeline's YuNet detector and the same 25 % margin as the app):
   spoof  data/AppliedML/Hồng Minh/1795836404*.jpg   a phone screen showing a face (whole photo = one phone face)

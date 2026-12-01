@@ -43,8 +43,20 @@ python evaluate.py --data-root /kaggle/input/lcc-fasd --extra-eval own_data/test
     --weights ml/anti_spoofing/anti_spoofing.pt --results results/antispoof
 ```
 
-The app loads `ml/anti_spoofing/anti_spoofing_v2.pt` (written by `finetune_team.py`), or
+The app loads `ml/anti_spoofing/anti_spoofing_v1.pt` (trained on LCC-FASD), or
 set `HAWKEYE_ANTI_SPOOFING_WEIGHTS=<path>`. The decision threshold is stored inside the file.
+
+`anti_spoofing_v2.pt` (`finetune_team.py`) is not loaded: fine-tuning on a few dozen phone-screen photos of one person made
+it overfit (LCC-FASD AUC 0.872 against 0.978 for v1; see `results_comparison/`). To retrain without that problem, keep
+LCC-FASD as the main data and add only one or two own spoof photos:
+
+```bash
+python ml/anti_spoofing/make_own_spoof.py photo_of_phone_1.jpg photo_of_phone_2.jpg --out own_data/train/spoof
+python ml/anti_spoofing/train.py --data-root <LCC-FASD folder> --epochs 10 --extra-train own_data/train \n    --out ml/anti_spoofing/anti_spoofing_v3.pt --results results/antispoof_v3
+```
+
+Check the result with `results_comparison/run_eval.py` on the LCC-FASD evaluation split and the demo replay before it
+replaces v1. Training needs a GPU (Colab / Kaggle): about 167 s per epoch on a T4.
 
 ## Method (for the report)
 
