@@ -77,6 +77,8 @@ def main():
     ap.add_argument("--own-spoof-share", type=float, default=0.03, help="share of spoof draws taken from the own spoofs")
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--limit", type=int, default=0, help="debug: cap images per LCC split")
+    ap.add_argument("--eval-spoof-cap", type=int, default=0,
+                    help="quick run: keep all live images of the LCC dev / evaluation splits but at most this many spoofs")
     ap.add_argument("--eval-only", action="store_true", help="only compare the checkpoints given in --compare")
     ap.add_argument("--compare", nargs="*", default=[])
     ap.add_argument("--seed", type=int, default=42)
@@ -94,7 +96,15 @@ def main():
         print(keys, "->", d, len(s))
         return s
 
-    lcc_train, lcc_dev, lcc_eval = lcc(("train",)), lcc(("dev", "val")), lcc(("eval", "test"))
+    def cap(samples):
+        if not a.eval_spoof_cap:
+            return samples
+        live = [x for x in samples if x[1] == 1]
+        spoof = [x for x in samples if x[1] == 0]
+        random.Random(0).shuffle(spoof)
+        return live + spoof[:a.eval_spoof_cap]
+
+    lcc_train, lcc_dev, lcc_eval = lcc(("train",)), cap(lcc(("dev", "val"))), cap(lcc(("eval", "test")))
     own_train, own_dev = scan_split(own / "train"), scan_split(own / "dev")
     sets = {"LCC-FASD evaluation": lcc_eval, "LCC-FASD dev": lcc_dev,
             "Kaggle live, held-out people": own_dev}
