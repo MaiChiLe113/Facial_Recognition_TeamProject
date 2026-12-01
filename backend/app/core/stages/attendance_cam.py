@@ -40,6 +40,9 @@ class Liveness(Stage):
     than the person holding it, and a face that is never checked used to be recognised as if it were live.
     Each face keeps its own buffer of recent crops; a face is followed from frame to frame by box overlap
     (IoU), and a buffer is dropped after `max_missed` frames without a match.
+    Each crop is scored once and its score kept: check() averages the per-crop P(live), so the mean of the stored
+    scores is the same answer as re-checking the whole buffer, which ran the network up to 10 times per face per frame
+    (with three faces at the door, 730 ms of a 970 ms frame).
     TODO: key the buffers by global ID once the matcher links faces to tracks."""
     MIN_IOU = 0.3
 
@@ -47,7 +50,13 @@ class Liveness(Stage):
         self.liveness = load_infer("anti_spoofing")
         self.frames = int(self.options.get("frames", 10))
         self.max_missed = int(self.options.get("max_missed", 5))
-        self.tracks = []        # [{"box", "recent": deque of crops, "missed": frames since last seen}]
+        self.tracks = []        # [{"box", "recent": deque of per-crop P(live), "missed": frames since last seen}]
+        self._threshold = None
+
+    def threshold(self):
+        if self._threshold is None:
+            self._threshold = float(self.liveness._load()["threshold"])   # stored in the weights; no public accessor
+        return self._threshold
 
     @staticmethod
     def _iou(a, b):
@@ -81,9 +90,9 @@ class Liveness(Stage):
                 track = {"recent": deque(maxlen=self.frames)}
                 self.tracks.append(track)
             track.update(box=face["box"], missed=0)
-            track["recent"].append(crop)
-            result = self.liveness.check(list(track["recent"]))
-            face["live"], face["liveness_score"] = bool(result["live"]), result.get("score")
+            track["recent"].append(float(self.liveness.check([crop])["score"]))
+            score = sum(track["recent"]) / len(track["recent"])
+            face["live"], face["liveness_score"] = score >= self.threshold(), score
         self.tracks = [t for t in self.tracks if t["missed"] <= self.max_missed]
 
 

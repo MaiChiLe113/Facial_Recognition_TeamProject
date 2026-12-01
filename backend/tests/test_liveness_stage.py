@@ -12,6 +12,9 @@ class FakeInfer:
     def __init__(self):
         self.sizes = []
 
+    def _load(self):
+        return {"threshold": 0.5}
+
     def check(self, crops):
         self.sizes.append(len(crops))
         score = float(np.mean([c.mean() for c in crops])) / 255
@@ -49,7 +52,8 @@ def test_each_face_keeps_its_own_buffer(monkeypatch):
     stage, infer = make_stage(monkeypatch)
     for _ in range(3):
         stage.process(ctx_with(face((0, 0, 200, 200), 250), face((250, 50, 60, 60), 10)))
-    assert max(infer.sizes) == 3 and len(stage.tracks) == 2
+    # each crop is scored once (calls of one crop), and each face keeps its own 3 scores
+    assert set(infer.sizes) == {1} and len(stage.tracks) == 2 and [len(t["recent"]) for t in stage.tracks] == [3, 3]
 
 
 def test_missing_crop_is_never_live(monkeypatch):
