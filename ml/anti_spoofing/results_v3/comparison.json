@@ -1,0 +1,131 @@
+{
+  "anti_spoofing_v1.pt": {
+    "threshold": 0.0239,
+    "LCC-FASD evaluation": {
+      "n": 714,
+      "n_live": 314,
+      "n_spoof": 400,
+      "auc": 0.9795,
+      "apcer": 0.0575,
+      "bpcer": 0.0924
+    },
+    "LCC-FASD dev": {
+      "n": 805,
+      "n_live": 405,
+      "n_spoof": 400,
+      "auc": 0.9904,
+      "apcer": 0.0725,
+      "bpcer": 0.0568
+    },
+    "Kaggle live, held-out people": {
+      "n": 87,
+      "n_live": 87,
+      "n_spoof": 0,
+      "live_rejected": 0.3448
+    },
+    "team live: Minh_Th\u00e0nh": {
+      "n": 17,
+      "n_live": 17,
+      "n_spoof": 0,
+      "live_rejected": 0.7059
+    },
+    "team live: Thu\u1eadn_Minh": {
+      "n": 24,
+      "n_live": 24,
+      "n_spoof": 0,
+      "live_rejected": 0.0
+    },
+    "phone-screen spoofs, new session": {
+      "n": 12,
+      "n_live": 0,
+      "n_spoof": 12,
+      "spoof_accepted": 0.5
+    }
+  },
+  "anti_spoofing_v3.pt": {
+    "threshold": 0.809,
+    "LCC-FASD evaluation": {
+      "n": 714,
+      "n_live": 314,
+      "n_spoof": 400,
+      "auc": 0.9826,
+      "apcer": 0.0275,
+      "bpcer": 0.0892
+    },
+    "LCC-FASD dev": {
+      "n": 805,
+      "n_live": 405,
+      "n_spoof": 400,
+      "auc": 0.9828,
+      "apcer": 0.09,
+      "bpcer": 0.0642
+    },
+    "Kaggle live, held-out people": {
+      "n": 87,
+      "n_live": 87,
+      "n_spoof": 0,
+      "live_rejected": 0.2299
+    },
+    "team live: Minh_Th\u00e0nh": {
+      "n": 17,
+      "n_live": 17,
+      "n_spoof": 0,
+      "live_rejected": 0.9412
+    },
+    "team live: Thu\u1eadn_Minh": {
+      "n": 24,
+      "n_live": 24,
+      "n_spoof": 0,
+      "live_rejected": 0.0417
+    },
+    "phone-screen spoofs, new session": {
+      "n": 12,
+      "n_live": 0,
+      "n_spoof": 12,
+      "spoof_accepted": 0.3333
+    }
+  },
+  "anti_spoofing_v3_quick.pt": {
+    "threshold": 0.1227,
+    "LCC-FASD evaluation": {
+      "n": 714,
+      "n_live": 314,
+      "n_spoof": 400,
+      "auc": 0.9834,
+      "apcer": 0.0525,
+      "bpcer": 0.0828
+    },
+    "LCC-FASD dev": {
+      "n": 805,
+      "n_live": 405,
+      "n_spoof": 400,
+      "auc": 0.9891,
+      "apcer": 0.085,
+      "bpcer": 0.0519
+    },
+    "Kaggle live, held-out people": {
+      "n": 87,
+      "n_live": 87,
+      "n_spoof": 0,
+      "live_rejected": 0.2644
+    },
+    "team live: Minh_Th\u00e0nh": {
+      "n": 17,
+      "n_live": 17,
+      "n_spoof": 0,
+      "live_rejected": 0.7059
+    },
+    "team live: Thu\u1eadn_Minh": {
+      "n": 24,
+      "n_live": 24,
+      "n_spoof": 0,
+      "live_rejected": 0.0
+    },
+    "phone-screen spoofs, new session": {
+      "n": 12,
+      "n_live": 0,
+      "n_spoof": 12,
+      "spoof_accepted": 0.5
+    }
+  }
+}
