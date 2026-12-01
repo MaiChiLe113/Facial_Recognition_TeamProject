@@ -19,7 +19,7 @@ from datetime import datetime
 from collections import deque
 
 from ..config import REPO_DIR
-from ..core.ml_models import DEMO_FEATURES, crop_face, load_infer, weights_status
+from ..core.ml_models import DEMO_FEATURES, crop_face, load_infer, recognition_crop, weights_status
 from . import gallery
 from .live import HOLD_IOU, HOLD_SECONDS, _iou
 
@@ -56,6 +56,17 @@ def _average_match_scores(client, session, glasses, box, scores):
             frames.popleft()
         _match_buffers[client] = (session, glasses, box, frames)
         return {sid: sum(frame[sid] for _, frame in frames) / len(frames) for sid in scores}
+
+
+def _landmarks_of(image, box):
+    """The 5 YuNet landmarks of the face at box (the detection whose centre lies in the box), or None."""
+    from ..pipeline.detector import detect_faces_landmarks
+    x, y, w, h = box
+    for f in detect_faces_landmarks(image, min_size=MIN_FACE_PX):
+        cx, cy = f[0] + f[2] / 2, f[1] + f[3] / 2
+        if abs(cx - (x + w / 2)) <= w / 2 and abs(cy - (y + h / 2)) <= h / 2:
+            return f[5]
+    return None
 
 
 def _find_faces(image):
@@ -200,10 +211,11 @@ def analyze(image, features, client="default", threshold=None, liveness_threshol
                     face.update(student_id=None, name=None, similarity=0.0, registered=bool(profiles[0]),
                                 recognition_skipped="spoof")
                     continue
-                crop = crop_face(image, box, "face_recognition")
+                box_crop = crop_face(image, box, "face_recognition")
+                crop = recognition_crop(image, box, _landmarks_of(image, box))   # aligned, as the gallery photos
                 glasses = face.get("glasses")
                 if glasses is None and profiles[1] is not None:
-                    glasses = gallery._eyewear(crop)        # once, so the name and the score list use the same view
+                    glasses = gallery._eyewear(box_crop)    # once, so the name and the score list use the same view
                 student_id, similarity, cutoff = gallery.identify_face(infer, crop, profiles, threshold, glasses)
                 try:                                        # extra display values: never lose the name over them
                     scores = gallery.match_scores(infer, crop, profiles, glasses)

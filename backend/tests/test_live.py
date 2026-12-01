@@ -20,18 +20,33 @@ class NameVote(unittest.TestCase):
         live._vote_names(self.cam, faces, t)
         return faces
 
+    def test_one_named_frame_is_not_enough(self):
+        f, = self.frame(0.0, face((100, 100, 80, 80), "A"))
+        self.assertIsNone(f["student_id"])
+
     def test_a_missed_frame_keeps_the_name(self):
         self.frame(0.0, face((100, 100, 80, 80), "A"))
+        self.frame(0.1, face((100, 100, 80, 80), "A"))
         f, = self.frame(0.2, face((104, 102, 80, 80)))
         self.assertEqual((f["student_id"], f["held"]), ("A", True))
 
-    def test_the_most_frequent_name_wins(self):
+    def test_the_leading_name_needs_twice_the_votes(self):
         self.frame(0.0, face((100, 100, 80, 80), "B"))
-        self.frame(0.2, face((100, 100, 80, 80), "A"))
-        self.frame(0.4, face((100, 100, 80, 80), "A"))
-        self.frame(0.6, face((100, 100, 80, 80), "A"))
-        f, = self.frame(0.8, face((100, 100, 80, 80), "B"))          # A 3, B 2
-        self.assertEqual((f["student_id"], f["held"]), ("A", True))
+        for t in (0.2, 0.4, 0.6):
+            self.frame(t, face((100, 100, 80, 80), "A"))
+        f, = self.frame(0.8, face((100, 100, 80, 80), "B"))          # A 3, B 2: not clear
+        self.assertIsNone(f["student_id"])
+        f, = self.frame(1.0, face((100, 100, 80, 80), "A"))          # A 4, B 2
+        self.assertEqual(f["student_id"], "A")
+
+    def test_early_wrong_names_expire(self):
+        """Regression: a student bending to the camera was named after someone else on his first frames, and the
+        vote over the whole visit kept that name although later frames named him correctly."""
+        for i in range(5):
+            self.frame(i * 0.2, face((100, 100, 80, 80), "B"))
+        for i in range(5, 25):
+            f, = self.frame(i * 0.2, face((100, 100, 80, 80), "A"))
+        self.assertEqual(f["student_id"], "A")
 
     def test_spoof_never_gets_a_name(self):
         self.frame(0.0, face((100, 100, 80, 80), "A"))
@@ -47,6 +62,7 @@ class NameVote(unittest.TestCase):
 
     def test_two_faces_keep_their_own_names(self):
         self.frame(0.0, face((100, 100, 80, 80), "A"), face((400, 100, 80, 80), "B"))
+        self.frame(0.1, face((100, 100, 80, 80), "A"), face((400, 100, 80, 80), "B"))
         a, b = self.frame(0.2, face((102, 100, 80, 80)), face((398, 100, 80, 80)))
         self.assertEqual((a["student_id"], b["student_id"]), ("A", "B"))
 

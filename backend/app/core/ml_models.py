@@ -8,6 +8,7 @@ Convention: ml/<feature>/infer.py is the code and ml/<feature>/<feature>.pt is t
     weights_file("anti_spoofing")            # <repo>/ml/anti_spoofing/anti_spoofing_v1.pt
     weights_status("anti_spoofing")          # {"feature", "weights", "found", "expected_file"}
     crop_face(image, box, "anti_spoofing")   # the face cut out the way that model expects (MARGIN)
+    recognition_crop(image, box, landmarks)  # the face for face recognition: aligned on the 5 landmarks
 
 Each infer.py also accepts HAWKEYE_<FEATURE>_WEIGHTS (e.g. HAWKEYE_ANTI_SPOOFING_WEIGHTS) as an override.
 """
@@ -43,6 +44,36 @@ def crop_face(image, box, feature):
     x0, y0 = int(max(0, x - w * m)), int(max(0, y - h * m))
     x1, y1 = int(min(width, x + w * (1 + m))), int(min(height, y + h * (1 + m)))
     return image[y0:y1, x0:x1] if x1 > x0 and y1 > y0 else None
+
+
+# Face recognition crop: the face is rotated and scaled so its 5 landmarks land on the standard 112 x 112 template
+# (eyes, nose tip, mouth corners), shrunk by ALIGN_SCALE around its centre so some forehead and chin stay in view.
+# Measured on 214 labelled doorway faces of takes 1 and 3 against the team's enrolment photos: aligned crops separate
+# the students better than the plain box + 10 % margin (verification AUC 0.914 vs 0.868 with the mean-embedding
+# matcher), the same crop is used for enrolment photos and camera frames.
+ALIGN_TEMPLATE = ((38.2946, 51.6963), (73.5318, 51.5014), (56.0252, 71.7366), (41.5493, 92.3655), (70.7299, 92.2041))
+ALIGN_SIZE = 112
+ALIGN_SCALE = 0.8
+
+
+def align_face(image, landmarks):
+    """The face warped so its 5 YuNet landmarks (as the detector returns them) fit ALIGN_TEMPLATE; None if it fails."""
+    import cv2
+    import numpy as np
+    if not hasattr(image, "shape") or landmarks is None or len(landmarks) != 5:
+        return None
+    c = ALIGN_SIZE / 2
+    dst = (np.float32(ALIGN_TEMPLATE) - c) * ALIGN_SCALE + c
+    m, _ = cv2.estimateAffinePartial2D(np.float32(landmarks), dst, method=cv2.LMEDS)
+    if m is None:
+        return None
+    return cv2.warpAffine(image, m, (ALIGN_SIZE, ALIGN_SIZE), borderMode=cv2.BORDER_REPLICATE)
+
+
+def recognition_crop(image, box, landmarks=None):
+    """The crop face recognition embeds: aligned on the landmarks when there are any, else the box + MARGIN."""
+    aligned = align_face(image, landmarks) if landmarks is not None else None
+    return aligned if aligned is not None else crop_face(image, box, "face_recognition")
 
 
 def _check(feature):

@@ -10,31 +10,40 @@ from app.services import gallery
 
 
 class EyewearProfiles(unittest.TestCase):
+    """identify_face embeds the crop, scores the chosen gallery view with gallery.MATCHING, then applies the cutoff."""
     def setUp(self):
         self.infer = Mock()
         self.infer.matching_strategy.return_value = "centroid"
-        self.infer.threshold.return_value = 0.6922
-        self.infer.identify.return_value = ("A", 0.81)
+        self.infer.embed.return_value = np.ones(512, np.float32)
+        self.infer.similarity_scores.return_value = {"A": 0.81}
+        self.infer.identify_from_scores.return_value = ("A", 0.81)
         self.crop = object()
-        self.full = {"A": [object(), object()]}
+        self.full = {"A": [np.ones(512), np.ones(512)]}
         self.bare = {"A": [self.full["A"][0]]}
+
+    def view(self):
+        return self.infer.similarity_scores.call_args.args[1]
 
     def test_same_identity_uses_both_gallery_views(self):
         profiles = (self.full, self.bare)
-        self.assertEqual(gallery.identify_face(self.infer, self.crop, profiles, None, False), ("A", 0.81, None))
-        self.infer.identify.assert_called_with(self.crop, self.bare, None)
-        self.assertEqual(gallery.identify_face(self.infer, self.crop, profiles, None, True), ("A", 0.81, 0.74))
-        self.infer.identify.assert_called_with(self.crop, self.full, 0.74)
+        self.assertEqual(gallery.identify_face(self.infer, self.crop, profiles, None, False),
+                         ("A", 0.81, gallery.RECOGNITION_THRESHOLD))
+        self.assertIs(self.view(), self.bare)
+        self.assertEqual(gallery.identify_face(self.infer, self.crop, profiles, None, True)[2],
+                         max(gallery.RECOGNITION_THRESHOLD, gallery.GLASSES_RECOGNITION_FLOOR))
+        self.assertIs(self.view(), self.full)
+        self.assertEqual(self.infer.similarity_scores.call_args.kwargs["gallery_strategy"], gallery.MATCHING)
 
     def test_recognition_falls_back_without_an_eyewear_label(self):
         with patch.object(gallery, "_eyewear", return_value=None):
             gallery.identify_face(self.infer, self.crop, (self.full, self.bare), None)
-        self.infer.identify.assert_called_once_with(self.crop, self.full, None)
+        self.assertIs(self.view(), self.full)
 
     def test_legacy_checkpoint_uses_general_gallery(self):
         self.infer.matching_strategy.return_value = "best_photo"
-        gallery.identify_face(self.infer, self.crop, (self.full, self.bare), 0.5254, True)
-        self.infer.identify.assert_called_once_with(self.crop, self.full, 0.5254)
+        _, _, cutoff = gallery.identify_face(self.infer, self.crop, (self.full, self.bare), 0.5254, True)
+        self.assertIs(self.view(), self.full)
+        self.assertEqual(cutoff, 0.5254)
 
 
 class EyewearCache(unittest.TestCase):

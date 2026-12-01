@@ -57,7 +57,7 @@ let timer = null, wasOffline = false, alive = true
 
 // ---------------- ATT features ----------------
 // Which models the doorway camera runs. The backend keeps the choice; every poll re-reads it, so the ticks follow a
-// backend restart or another host page. Face recognition and anti-spoofing are locked on. Thresholds are the models' own.
+// backend restart or another host page. Face recognition is locked on; anti-spoofing can be turned off. Thresholds are the models' own.
 const attFeatures = ref([])
 let featureWrites = 0                       // a poll's answer that started before a click must not undo the click
 async function refreshFeatures() {
@@ -225,7 +225,7 @@ async function removeCam(camId) {
 }
 const streamOf = (camId) => (liveOf(camId)?.connected ? `${liveStreamUrl(camId)}?e=${epoch.value}` : undefined)
 const connected = computed(() => live.value?.cameras.filter((c) => c.connected).length ?? 0)
-// The doorway runs face recognition and liveness (locked) and emotion (on by default); only it checks people in.
+// The doorway runs face recognition (locked), liveness and emotion (on by default); only it checks people in.
 const facesOf = (camId) => liveOf(camId)?.faces ?? []
 const peopleOf = (camId) => liveOf(camId)?.people ?? []
 const handsOf = (camId) => liveOf(camId)?.hands ?? []
@@ -370,7 +370,7 @@ const capitalise = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s)
         :src="recorded ? srcs[cam.cam_id] : undefined" :tracks="recorded ? takeTracks(cam.cam_id) : null" :show-boxes="recorded"
         :highlight="cam.cam_id === 'attendance_cam'" @remove="removeCam">
         <template v-if="!recorded && liveOf(cam.cam_id)?.connected">
-          <ul class="checks">
+          <ul class="checks" :class="{ 'checks-scroll': cam.cam_id === 'attendance_cam' }">
             <li v-if="cam.cam_id !== 'attendance_cam'" class="ok">{{ peopleOf(cam.cam_id).length === 1 ? '1 person' : `${peopleOf(cam.cam_id).length} people` }} tracked
               <span class="muted">· {{ liveOf(cam.cam_id).fps }} fps</span></li>
             <li v-if="cam.cam_id === 'attendance_cam' && !facesOf(cam.cam_id).length" class="bad">No face in view</li>
@@ -441,6 +441,8 @@ const capitalise = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s)
 .att-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px 20px; margin-top: 10px; }
 .att-option { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .att-option input:disabled { cursor: not-allowed; }
+/* Doorway results: several faces (and hands) would make the card grow; cap it at about five lines and scroll. */
+.checks-scroll { max-height: 130px; overflow-y: auto; overscroll-behavior: contain; align-content: start; }
 .save-log { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .home-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; }
 .home-bar h1 { justify-self: start; white-space: nowrap; }

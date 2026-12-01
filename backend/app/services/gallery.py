@@ -13,8 +13,13 @@ model fingerprints. The backend loads the gallery in the background at startup.
     roster_changed()               call after POST /api/students: reloads in the background
     attach(engine)                 keep engine.shared["gallery"] (the recognize stage) equal to the loaded faces
 
-Faces in the photos are found with the pipeline's detector (app/pipeline/detector.detect_faces, YuNet) and cut
-with ml_models.crop_face(..., "face_recognition"), exactly as on a live frame.
+Faces in the photos are found with the pipeline's detector (app/pipeline/detector, YuNet with its 5 landmarks) and cut
+with ml_models.recognition_crop (aligned on the landmarks), exactly as on a live frame.
+
+Matching (identify_embedding): every student is scored by the cosine similarity to the mean of their photo embeddings
+(MATCHING = "centroid"), not to their single closest photo. The closest-photo rule favoured whoever had the most photos:
+on the doorway takes Nguyen Hong Minh was taken for Do Trinh Thuan Minh (29 photos) in 41 of 68 frames, and unregistered
+faces were named after him. Live cameras also average each face's last embeddings (stages/attendance_cam.Recognize).
 """
 import json
 import os
@@ -23,15 +28,31 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from ..config import DATA_DIR, DRIVE_ROOT, IMAGE_EXT, REPO_DIR, student_file
-from ..core.ml_models import crop_face, load_infer, weights_status
+from ..core.ml_models import crop_face, load_infer, recognition_crop, weights_status
 from ..db.queries import list_students
+
+ALIGN_VERSION = 2    # bump when the photo crop or filter changes: invalidates the cached embeddings
+# Photos in a member's folder that must not be enrolled:
+#   phone-screen spoof photos kept there for anti-spoofing training (same names as ml/anti_spoofing/finetune_team.py):
+#   the face on the phone is another member, and it was enrolled under the folder's owner;
+#   photos whose face is covered (mask, balaclava), found by the mask detector: a covered face looks like every other
+#   covered face, so these pulled the student's mean embedding towards everyone else.
+# Before this filter, 16 of Do Trinh Thuan Minh's 35 photos were covered and 4 of Nguyen Hong Minh's were phone faces of
+# other members; their mean embeddings had a cosine of 0.94 and most doorway mistakes named one of them.
+SPOOF_PHOTO_PREFIXES = ("fake", "1795836404", "1795842868")
 
 MAX_SIDE = 1600      # phone photos are shrunk before the face search
 SEARCH_SIDES = (1600, 960, 640, 480)   # a face that fills a close-up is found at a smaller size
 MIN_FACE_PX = 24     # smallest face accepted in an enrolment photo (at the search size)
 RELAXED_FACE_CONF = 0.5   # enrolment retry when the strict detector (0.8) finds nothing: profiles, masks, hoods
 EMBEDDING_CACHE = DATA_DIR / "raw" / "face_embeddings.npz"
-RECOGNITION_THRESHOLD = 0.7      # default face-recognition cosine cutoff (live cameras, Features demo)
+# Default face-recognition cosine cutoff (live cameras, Features demo). Calibrated on 214 labelled doorway faces of
+# takes 1 and 3, with the aligned crop, mean-embedding matching, the cleaned gallery (SPOOF_PHOTO_PREFIXES, covered
+# faces) and the live stage's 5-frame embedding average: at 0.77, about 6 % of faces whose student was removed from
+# the gallery (unregistered stand-ins) still matched someone on a single frame, before the name vote, and every student
+# who checked in was named within about 1.5 s. The takes were seen before, so these are development numbers.
+RECOGNITION_THRESHOLD = 0.77
+MATCHING = "centroid"             # a student's score: similarity to the mean of their photo embeddings (see module doc)
 GLASSES_RECOGNITION_FLOOR = 0.74  # calibrated on development identities with the checked-in centroid model
 
 _lock = threading.Lock()
@@ -89,18 +110,32 @@ def _read_photo(path):
     return np.asarray(rgb)[:, :, ::-1].copy()
 
 
-def _face_crop(image):
+def _covered(image, landmarks):
+    """True when the mask detector says the face is covered; False / None (no answer) otherwise."""
+    try:
+        return load_infer("mask_detection").check(image, landmarks).get("mask") is True
+    except Exception:  # noqa: BLE001 - without the detector, keep the photo
+        return False
+
+
+def _face_crops(image):
+    """(recognition crop, box crop) of the photo's largest face, or (None, None) when there is none or it is covered.
+    The box crop is for the glasses classifier, which was trained on box crops."""
     import cv2
-    from ..pipeline.detector import detect_faces
+    from ..pipeline.detector import detect_faces_landmarks
 
     for conf in (None, RELAXED_FACE_CONF):   # strict first, so normal photos are cropped exactly as before
         for side in SEARCH_SIDES:
             scale = min(1.0, side / max(image.shape[:2]))
             small = cv2.resize(image, None, fx=scale, fy=scale) if scale < 1 else image
-            boxes = detect_faces(small, min_size=MIN_FACE_PX) if conf is None else                 detect_faces(small, conf=conf, min_size=MIN_FACE_PX)
-            if boxes:
-                return crop_face(small, boxes[0], "face_recognition")
-    return None
+            faces = detect_faces_landmarks(small, min_size=MIN_FACE_PX) if conf is None else \
+                detect_faces_landmarks(small, conf=conf, min_size=MIN_FACE_PX)
+            if faces:
+                f = faces[0]
+                if _covered(small, f[5]):
+                    return None, None
+                return recognition_crop(small, f[:4], f[5]), crop_face(small, f[:4], "face_recognition")
+    return None, None
 
 
 def _signature():
@@ -115,7 +150,7 @@ def _signature():
     model = stamp("face_recognition")
     glasses = stamp("glasses_detection")
     suffix = f"|glasses={glasses}" if glasses != "none" else ""
-    return f"{model}|yunet-relaxed{suffix}"
+    return f"{model}|yunet-relaxed|aligned-{ALIGN_VERSION}{suffix}"
 
 
 def _eyewear(crop):
@@ -182,7 +217,8 @@ def load_registered(force=False):
             folder_photos = len(files)
             if st["student_card"]:
                 files.append(student_file(st["student_card"], root))
-            plan.append((st, folder_photos, [f for f in files if f.name.lower() != "desktop.ini"]))
+            plan.append((st, folder_photos, [f for f in files if f.name.lower() != "desktop.ini"
+                                             and not f.name.startswith(SPOOF_PHOTO_PREFIXES)]))
 
         cache = _read_cache()
         keys = {}                    # file -> cache key (None: unreadable)
@@ -201,8 +237,8 @@ def load_registered(force=False):
 
         def work(f):
             try:
-                crop = _face_crop(_read_photo(f))
-                cache[keys[f]] = (infer.embed(crop), _eyewear(crop) if with_eyewear else None) if crop is not None else None
+                crop, box_crop = _face_crops(_read_photo(f))
+                cache[keys[f]] = (infer.embed(crop), _eyewear(box_crop) if with_eyewear else None) if crop is not None else None
             except Exception as e:  # noqa: BLE001 - one bad photo (e.g. HEIC without pillow-heif) must not stop the rest
                 errors[f] = f"{type(e).__name__}: {e}"[:120]
 
@@ -223,7 +259,7 @@ def load_registered(force=False):
                 elif f in errors:
                     skipped.append({"student": st["name"], "file": f.name, "reason": errors[f]})
                 elif cache.get(k) is None:
-                    skipped.append({"student": st["name"], "file": f.name, "reason": "no face found"})
+                    skipped.append({"student": st["name"], "file": f.name, "reason": "no usable face (none found, or covered)"})
                 else:
                     references.append(cache[k])
             vectors = [vector for vector, _ in references]
@@ -272,29 +308,46 @@ def registered_profiles():
         return (full, bare or None), {sid: p["name"] for sid, p in _people.items()}
 
 
-def identify_face(infer, crop, profiles, threshold, glasses=None):
-    """Match a face and return its identity, score and optional per-face cutoff."""
+def _view(infer, profiles, threshold, glasses):
+    """(gallery, threshold) for one face: the glasses-free view and the glasses floor apply only to the weights that
+    were calibrated for them (checkpoint matching policy "centroid", the draft model)."""
     full, bare = profiles
-    if threshold is None:
-        threshold = RECOGNITION_THRESHOLD
+    threshold = RECOGNITION_THRESHOLD if threshold is None else threshold
     if bare is not None and infer.matching_strategy() == "centroid":
-        glasses = _eyewear(crop) if glasses is None else glasses
         if glasses is False:
             full = bare
         elif glasses is True:
             threshold = max(threshold, GLASSES_RECOGNITION_FLOOR)
-    student_id, score = infer.identify(crop, full, threshold)
+    return full, threshold
+
+
+def identify_embedding(infer, embedding, profiles, threshold, glasses=None):
+    """Match one (possibly averaged) embedding: (student_id or None, best score, cutoff used)."""
+    import numpy as np
+    full, threshold = _view(infer, profiles, threshold, glasses)
+    if not any(np.size(v) for v in full.values()):
+        return None, 0.0, threshold
+    e = np.asarray(embedding, dtype=np.float64)
+    scores = infer.similarity_scores(e / np.linalg.norm(e), full, gallery_strategy=MATCHING)
+    student_id, score = infer.identify_from_scores(scores, threshold)
     return student_id, score, threshold
 
 
+def identify_face(infer, crop, profiles, threshold, glasses=None, box_crop=None):
+    """Match a face crop (a recognition_crop) and return its identity, score and per-face cutoff. glasses: the
+    face's eyewear label if known; else it is classified on box_crop (or crop) when the weights use it."""
+    if glasses is None and profiles[1] is not None and infer.matching_strategy() == "centroid":
+        glasses = _eyewear(box_crop if box_crop is not None else crop)
+    return identify_embedding(infer, infer.embed(crop), profiles, threshold, glasses)
+
+
 def match_scores(infer, crop, profiles, glasses=None):
-    """{student_id: similarity} of one face against every registered student, using the same gallery view as
-    identify_face. For display only: identify_face decides the name."""
-    full, bare = profiles
-    strategy = infer.matching_strategy()
-    if bare is not None and strategy == "centroid" and glasses is False:
-        full = bare
-    return infer.similarity_scores(infer.embed(crop), full, gallery_strategy=strategy)
+    """{student_id: similarity} of one face against every registered student, using the same gallery view and
+    matching rule as identify_face. For display only: identify_face decides the name."""
+    import numpy as np
+    full, _ = _view(infer, profiles, None, glasses)
+    e = np.asarray(infer.embed(crop), dtype=np.float64)
+    return infer.similarity_scores(e / np.linalg.norm(e), full, gallery_strategy=MATCHING)
 
 
 _reload_wanted = threading.Event()

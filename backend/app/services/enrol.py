@@ -408,7 +408,7 @@ def _analyse(s, image, final, t):
 
     if final and out["accepted"]:
         rec_crop = crop_face(image, (x, y, bw, bh), "face_recognition")
-        emb, same = _same_person(s, rec_crop)
+        emb, same = _same_person(s, rec_crop)          # within the scan: box crops on both sides, as calibrated
         out["same_person"] = same
         if same is not None and same < SAME_PERSON_MIN:
             out.update(reason="other_person", accepted=False,
@@ -416,7 +416,8 @@ def _analyse(s, image, final, t):
     if final and out["accepted"]:
         out["kept"] = _keep(s, slot, image, crop, out, glasses_of(crop), emb)
         if out["kept"]:
-            _vote_duplicate(s, rec_crop)
+            from ..core.ml_models import recognition_crop
+            _vote_duplicate(s, recognition_crop(image, (x, y, bw, bh), marks))   # aligned, like the gallery
         missing = missing_slots(s)
         out["hint"] = "done" if not missing else _hint(missing, yaw, pitch, len(s["slots"][missing[0]]))
     out.update(missing=missing_slots(s), done=not missing_slots(s), duplicate=s["duplicate"])
@@ -515,10 +516,10 @@ def duplicate_of(crop):
     try:
         from . import gallery
         rec = _infer("face_recognition")
-        faces, names = gallery.registered_faces()
-        if not faces:
+        profiles, names = gallery.registered_profiles()
+        if not profiles[0]:
             return False
-        sid, score = rec.identify(crop, faces, rec.threshold())
+        sid, score, _ = gallery.identify_face(rec, crop, profiles, None)
         return {"student_id": sid, "name": names.get(sid, sid), "score": round(float(score), 4)} if sid else False
     except Exception:  # noqa: BLE001
         return None

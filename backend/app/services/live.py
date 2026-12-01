@@ -20,6 +20,9 @@ JPEG_QUALITY = 80
 STALE_SECONDS = 3.0          # a camera with no frame for this long shows as disconnected
 HOLD_SECONDS = 1.5           # a face box is the same face as one seen at most this long ago ...
 HOLD_IOU = 0.3               # ... when the two boxes overlap at least this much (name vote, see _vote_names)
+VOTE_WINDOW_S = 3.0          # name vote: only the names recognised on a face in the last 3 s count ...
+VOTE_MIN = 2                 # ... the shown name needs at least this many of them ...
+VOTE_RATIO = 2.0             # ... and this many times the votes of any other name; otherwise Unknown
 FORGET_PERSON_S = 10.0       # a person track not seen for this long is forgotten (door crossings)
 SMOOTH_ALPHA = 0.6           # live box smoothing: weight of the newest box (only past frames exist live, so it
                              # trails by under 0.1 s at ~10 fps); boxes older than HOLD_SECONDS are not mixed in
@@ -42,7 +45,7 @@ class LiveCamera:
         self.last_seen = 0.0
         self.fps = 0.0
         self.senders = 0
-        self.face_tracks = []               # [{box, t, votes}] faces linked across frames (name vote)
+        self.face_tracks = []               # [{box, t, votes: deque of (t, student_id)}] faces linked across frames
         self.removed = 0                    # bumps when the host removes the camera; open senders are closed
         self.people = {}                    # track id -> {"zone", "t"} (door crossings)
         self.door_events = deque(maxlen=30)  # [{seq, t, id, event}] door crossings, newest last
@@ -129,15 +132,19 @@ def _iou(a, b):
 
 
 def _vote_names(cam, faces, now):
-    """Recognition runs on single frames, so its answer flickers (Unknown, or a look-alike, on some frames). Faces are
-    linked across frames by box overlap (a gap of at most HOLD_SECONDS); each link keeps a count of the names recognised
-    on it, and the face shows the most frequent one ("held" when this frame's own answer differs). Spoofs show no name."""
+    """Recognition flickers between frames (Unknown, or a look-alike, on some frames). Faces are linked across frames by
+    box overlap (a gap of at most HOLD_SECONDS); each link keeps the names recognised on it in the last VOTE_WINDOW_S,
+    and the face shows the leading one if it has at least VOTE_MIN votes and VOTE_RATIO times any other name ("held"
+    when this frame's own answer differs), else Unknown. Spoofs show no name.
+    Counting over the whole time a face was seen let a few wrong names at the start win for good: on the doorway takes,
+    a student bending towards the camera was named after another member for his first frames, and that name was held
+    on 39 later frames. With the 3 s window, wrong names fell from 11 % to 2 % of frames (correct 55 % -> 51 %)."""
     cam.face_tracks = [tr for tr in cam.face_tracks if now - tr["t"] <= HOLD_SECONDS]
     free = list(cam.face_tracks)
     for f in faces:
         best = max(free, key=lambda tr: _iou(tr["box"], f["box"]), default=None)
         if best is None or _iou(best["box"], f["box"]) < HOLD_IOU:
-            best = {"votes": Counter()}
+            best = {"votes": deque()}
             cam.face_tracks.append(best)
         else:
             free.remove(best)
@@ -145,10 +152,17 @@ def _vote_names(cam, faces, now):
         best["box"], best["t"] = f["box"], now
         f["box"] = smoothed
         if f.get("student_id"):
-            best["votes"][f["student_id"]] += 1
-        if f.get("live") is False or not best["votes"]:
+            best["votes"].append((now, f["student_id"]))
+        while best["votes"] and now - best["votes"][0][0] > VOTE_WINDOW_S:
+            best["votes"].popleft()
+        if f.get("live") is False:
             continue
-        top = best["votes"].most_common(1)[0][0]
+        ranked = Counter(sid for _, sid in best["votes"]).most_common(2)
+        if not ranked or ranked[0][1] < VOTE_MIN or (len(ranked) > 1 and ranked[0][1] < VOTE_RATIO * ranked[1][1]):
+            if f.get("student_id"):
+                f["held"], f["student_id"] = True, None     # this frame's own name is not confirmed yet
+            continue
+        top = ranked[0][0]
         f["held"] = top != f.get("student_id")
         f["student_id"] = top
 

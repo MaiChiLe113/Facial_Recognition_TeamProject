@@ -1,8 +1,8 @@
 """Which features the doorway camera (ATT) runs in Live mode: the "ATT features" ticks on the Home page.
 
 Each feature is one pipeline stage (backend/pipeline.json). An unticked feature's stage is skipped from the next frame
-on. Face recognition and anti-spoofing cannot be turned off (without the liveness check a photo or a phone screen
-could be checked in). The choice is kept by the backend, so every page sees the same ticks; a
+on. Face recognition cannot be turned off. Anti-spoofing is on by default but can be turned off (e.g. on a LAN demo
+where the liveness model misfires); with it off a photo or a phone screen could be checked in. The choice is kept by the backend, so every page sees the same ticks; a
 backend restart goes back to the defaults. Thresholds are the ones saved in the weights (no controls here).
 """
 import threading
@@ -10,7 +10,7 @@ import threading
 # key: (stage name, label, hint, on by default, locked)
 FEATURES = {
     "face_recognition": ("recognize", "Face recognition", "Who is it? Always on.", True, True),
-    "anti_spoofing": ("liveness", "Anti-spoofing", "Real face or a photo / phone screen? Always on.", True, True),
+    "anti_spoofing": ("liveness", "Anti-spoofing", "Real face or a photo / phone screen?", True, False),
     "emotion": ("emotion", "Emotion", "Facial expression of each face.", True, False),
     "glasses_detection": ("glasses_detection", "Glasses detection", "Check for glasses on each face.", False, False),
     "mask_detection": ("mask_detection", "Face mask", "Is each face wearing a mask?", False, False),

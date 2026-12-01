@@ -28,11 +28,11 @@ class Selection(unittest.TestCase):
         self.assertEqual(live_features.enabled(), ["face_recognition", "anti_spoofing", "emotion"])
         self.assertEqual(live_features.disabled_stages(), {"glasses_detection", "mask_detection", "gesture"})
 
-    def test_face_recognition_and_anti_spoofing_cannot_be_turned_off(self):
+    def test_face_recognition_cannot_be_turned_off(self):
         live_features.select([])
-        self.assertEqual(live_features.enabled(), ["face_recognition", "anti_spoofing"])
-        self.assertEqual(live_features.disabled_stages() & {"recognize", "liveness"}, set())
-        self.assertIn("emotion", live_features.disabled_stages())
+        self.assertEqual(live_features.enabled(), ["face_recognition"])
+        self.assertNotIn("recognize", live_features.disabled_stages())
+        self.assertTrue({"emotion", "liveness"} <= live_features.disabled_stages())
 
     def test_unknown_feature_is_refused_and_changes_nothing(self):
         before = live_features.enabled()
