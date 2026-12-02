@@ -66,3 +66,9 @@ ml/presence_verrification
 *.log
 *.out
 *.synctex.gz
+# Local only: individual report, old group report draft, LaTeX build files
+docs/individual_report/
+docs/group_report/report_old.*
+docs/group_report/*.aux
+docs/group_report/*.log
+docs/group_report/*.out
