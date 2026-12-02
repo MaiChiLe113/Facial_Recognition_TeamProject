@@ -28,3 +28,5 @@ LCC-FASD evaluation AUC (0.9826 against 0.9795), so it does not lose generalisat
 still wrong: its stored threshold (0.809, the EER on LCC-FASD dev + Kaggle people) is high and rejects 94 % of Minh Thanh's real
 faces, and LCC-FASD dev AUC is lower than v1's (0.9828 against 0.9904). No model separates Minh Thanh's webcam faces from the
 spoofs (AUC about 0.5): his photos need to be in the training data. Only 12 spoof and 17 live faces here: treat as indicative.
+
+The app has loaded v3 by default since 2026-12-01, with these two limitations still open.

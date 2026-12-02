@@ -43,8 +43,9 @@ python evaluate.py --data-root /kaggle/input/lcc-fasd --extra-eval own_data/test
     --weights ml/anti_spoofing/anti_spoofing.pt --results results/antispoof
 ```
 
-The app loads `ml/anti_spoofing/anti_spoofing_v1.pt` (trained on LCC-FASD), or
-set `HAWKEYE_ANTI_SPOOFING_WEIGHTS=<path>`. The decision threshold is stored inside the file.
+The app loads `ml/anti_spoofing/anti_spoofing_v3.pt` (v1 continued with `finetune_v3.py`, see
+[`results_v3/`](results_v3/README.md)), or set `HAWKEYE_ANTI_SPOOFING_WEIGHTS=<path>`. The decision threshold is stored
+inside the file. The results table further down is for v1.
 
 `anti_spoofing_v2.pt` (`finetune_team.py`) is not loaded: fine-tuning on a few dozen phone-screen photos of one person made
 it overfit (LCC-FASD AUC 0.872 against 0.978 for v1; see `results_comparison/`). To retrain without that problem, keep
