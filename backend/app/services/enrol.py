@@ -366,8 +366,11 @@ def _analyse(s, image, final, t):
     if not live_still and (final or len(s["crops"]) % 3 == 0):   # every 3rd preview frame, every video frame
         try:
             res = _infer("anti_spoofing").check(s["crops"])
-            if LIVENESS_THRESHOLD_WEBCAM is not None:
-                res["live"] = res["score"] >= LIVENESS_THRESHOLD_WEBCAM
+            from . import thresholds
+            bar = thresholds.get("anti_spoofing")    # the system-wide value from the Features demo page, if set
+            bar = LIVENESS_THRESHOLD_WEBCAM if bar is None else bar
+            if bar is not None:
+                res["live"] = res["score"] >= bar
             s["liveness"] = {k: (round(v, 4) if isinstance(v, float) else v) for k, v in res.items()}
         except Exception as e:  # noqa: BLE001 - missing weights must not stop the scan; reported instead
             s["liveness"] = {"live": None, "score": None, "error": str(e)}

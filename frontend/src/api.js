@@ -297,6 +297,18 @@ export async function inferFrame(blob, features, client, threshold = null, liven
   }
 }
 
+// System-wide thresholds (face_recognition, anti_spoofing; null = model default), used by the whole backend.
+export async function saveThresholds(changes) {
+  try {
+    const res = await fetch('/api/features-demo/thresholds', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(changes),
+    })
+    return res.ok ? await res.json() : null
+  } catch {
+    return null
+  }
+}
+
 // Save a finished camera session (rows = the log rows collected from inferFrame) as logs/features_demo_<start>.csv.
 export async function saveSessionLog(rows, started) {
   try {

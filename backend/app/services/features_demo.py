@@ -20,7 +20,7 @@ from collections import deque
 
 from ..config import REPO_DIR
 from ..core.ml_models import DEMO_FEATURES, crop_face, load_infer, recognition_crop, weights_status
-from . import gallery
+from . import gallery, thresholds
 from .live import HOLD_IOU, HOLD_SECONDS, _iou
 
 LIVENESS_FRAMES = 10
@@ -115,6 +115,7 @@ def status():
             info["error"] = f"{type(e).__name__}: {e}"
         info["registered_faces"] = len(gallery.registered_faces()[0]) if feature == "face_recognition" else None
         info["threshold"] = None
+        info["custom_threshold"] = thresholds.get(feature) if feature in thresholds.RANGES else None
         if feature in ("face_recognition", "anti_spoofing") and info["code"] and info["found"]:
             try:
                 info["threshold"] = _default_threshold(feature)     # the value saved in the weights
@@ -126,9 +127,13 @@ def status():
 
 def analyze(image, features, client="default", threshold=None, liveness_threshold=None, *, match_run=None):
     """Run the selected features on one BGR frame. Returns {"faces": [...], "errors": {...}, "ms": ...}.
-    threshold: cosine threshold for face recognition; liveness_threshold: minimum live score (0..1) for
-    anti-spoofing. None = the one saved in the weights."""
+    threshold: cosine threshold for face recognition (None = the system-wide one); liveness_threshold: minimum live score (0..1) for
+    anti-spoofing. None = the system-wide value (services/thresholds.py), else the one saved in the weights."""
     start = time.perf_counter()
+    if threshold is None:
+        threshold = thresholds.get("face_recognition")
+    if liveness_threshold is None:
+        liveness_threshold = thresholds.get("anti_spoofing")
     height, width = image.shape[:2]
     boxes = _find_faces(image)
     faces = [{"box": [x / width, y / height, w / width, h / height]} for x, y, w, h in boxes]

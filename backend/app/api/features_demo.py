@@ -9,6 +9,10 @@
                                                      same rule
     POST   /api/features-demo/log                    body = {started, rows}: save a finished camera session to
                                                      logs/features_demo_<start>.csv (repo root)
+    GET    /api/features-demo/thresholds             the system-wide recognition / liveness thresholds (null = model default)
+    PUT    /api/features-demo/thresholds             body = {"face_recognition": x | null, "anti_spoofing": y | null}: set
+                                                     them for the whole system (Features demo, attendance camera,
+                                                     enrolment scan); saved in data/thresholds.json
     GET    /api/features-demo/gallery[?reload=true]  the registered students: the enrolment photos on the
                                                      shared Drive (same as the recorded takes on Home), embedded on first use
 
@@ -19,6 +23,7 @@ from fastapi import APIRouter, HTTPException, Request
 from ..core.ml_models import DEMO_FEATURES, FEATURES
 from ..services import features_demo as demo
 from ..services import gallery as registered_gallery
+from ..services import thresholds as system_thresholds
 
 router = APIRouter(prefix="/api/features-demo", tags=["features-demo"])
 
@@ -80,3 +85,21 @@ async def save_log(request: Request):
 def gallery(reload: bool = False):
     """The registered students (their photos on the shared Drive, embedded on first use)."""
     return registered_gallery.registered(force=reload)
+
+
+@router.get("/thresholds")
+def get_thresholds():
+    return system_thresholds.get_all()
+
+
+@router.put("/thresholds")
+async def put_thresholds(request: Request):
+    try:
+        body = await request.json()
+        if not isinstance(body, dict):
+            raise ValueError('Send JSON like {"face_recognition": 0.7, "anti_spoofing": null}.')
+        return system_thresholds.update(body)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except OSError as e:
+        raise HTTPException(500, f"Could not save the thresholds: {type(e).__name__}: {e}")

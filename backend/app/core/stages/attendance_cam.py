@@ -54,6 +54,10 @@ class Liveness(Stage):
         self._threshold = None
 
     def threshold(self):
+        from ...services import thresholds
+        custom = thresholds.get("anti_spoofing")     # set on the Features demo page; read each time so it applies live
+        if custom is not None:
+            return custom
         if self._threshold is None:
             self._threshold = float(self.liveness._load()["threshold"])   # stored in the weights; no public accessor
         return self._threshold

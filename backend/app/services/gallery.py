@@ -312,7 +312,10 @@ def _view(infer, profiles, threshold, glasses):
     """(gallery, threshold) for one face: the glasses-free view and the glasses floor apply only to the weights that
     were calibrated for them (checkpoint matching policy "centroid", the draft model)."""
     full, bare = profiles
-    threshold = RECOGNITION_THRESHOLD if threshold is None else threshold
+    if threshold is None:                      # the system-wide value set on the Features demo page, else the default
+        from . import thresholds
+        threshold = thresholds.get("face_recognition")
+        threshold = RECOGNITION_THRESHOLD if threshold is None else threshold
     if bare is not None and infer.matching_strategy() == "centroid":
         if glasses is False:
             full = bare

@@ -8,7 +8,7 @@
 // "Save log" box only decides whether that session is written to logs/*.csv when the camera turns off.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import {
-  fetchDemoGallery, fetchFeatureStatus, inferFrame, saveSessionLog,
+  fetchDemoGallery, fetchFeatureStatus, inferFrame, saveSessionLog, saveThresholds,
 } from '../api.js'
 
 const FEATURES = [
@@ -52,26 +52,29 @@ function showToast(ok, text) {
 }
 // Adjustable thresholds. custom = null means "use the model's own (calibrated) value", saved in the weights.
 // Face recognition: cosine similarity in [-1, 1]. Anti-spoofing: live score in [0, 1].
-function makeThreshold(feature, storageKey, lo, hi, fallback) {
+// They are system-wide: saved on the backend (data/thresholds.json) and used by the attendance camera and the
+// enrolment scan too. The page loads them from /status and saves each change (debounced while a slider moves).
+function makeThreshold(feature, lo, hi, fallback) {
   const custom = ref(null)
-  try {
-    const saved = parseFloat(localStorage.getItem(storageKey))
-    if (Number.isFinite(saved) && saved >= lo && saved <= hi) custom.value = saved
-  } catch { /* storage blocked: keep the default */ }
   const def = computed(() => status.value[feature]?.threshold ?? null)
   const shown = computed(() => custom.value ?? def.value ?? fallback)
+  let saveTimer = null
+  function load(value) {
+    custom.value = Number.isFinite(value) && value >= lo && value <= hi ? value : null
+  }
   function set(v) {
     const n = v == null || v === '' ? NaN : Number(v)
     custom.value = Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : null
-    try {
-      if (custom.value == null) localStorage.removeItem(storageKey)
-      else localStorage.setItem(storageKey, String(custom.value))
-    } catch { /* ignore */ }
+    clearTimeout(saveTimer)
+    saveTimer = setTimeout(async () => {
+      const r = await saveThresholds({ [feature]: custom.value })
+      if (!r) showToast(false, 'Could not save the threshold on the backend.')
+    }, 300)
   }
-  return { custom, def, shown, set, lo, hi }
+  return { custom, def, shown, set, load, lo, hi }
 }
-const recTh = makeThreshold('face_recognition', 'hawkeye.faceThreshold', -1, 1, 0.5)
-const liveTh = makeThreshold('anti_spoofing', 'hawkeye.livenessThreshold', 0, 1, 0.5)
+const recTh = makeThreshold('face_recognition', -1, 1, 0.5)
+const liveTh = makeThreshold('anti_spoofing', 0, 1, 0.5)
 const registered = ref(null)       // null while loading, then { people, skipped, error, drive_root_exists }
 
 const clientId = Math.random().toString(36).slice(2)
@@ -94,6 +97,8 @@ async function refresh() {
   const s = await fetchFeatureStatus()
   backendUp.value = !s.offline
   status.value = Object.fromEntries((s.features || []).map((f) => [f.feature, f]))
+  recTh.load(status.value.face_recognition?.custom_threshold)
+  liveTh.load(status.value.anti_spoofing?.custom_threshold)
   await loadRegistered(false)
 }
 
